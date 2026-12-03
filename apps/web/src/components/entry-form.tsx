@@ -3,7 +3,7 @@
 import { useRouter } from "next/navigation";
 import { useMemo, useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { rupeesToPaise, type EntryType, type TransactionDTO } from "@tem/shared";
+import { formatPaise, rupeesToPaise, type EntryType, type TransactionDTO } from "@tem/shared";
 import { ApiRequestError, api } from "@/lib/api";
 import { todayISO } from "@/lib/dates";
 import { useCategories, useProjects } from "@/lib/hooks";
@@ -19,7 +19,8 @@ export function EntryForm({ existing, defaultProjectId }: { existing?: Transacti
 
   const [type, setType] = useState<EntryType>(existing?.type ?? "debit");
   const [projectId, setProjectId] = useState(existing?.project.id ?? defaultProjectId ?? "");
-  const [amount, setAmount] = useState(existing ? String(existing.amountPaise / 100) : "");
+  // formatPaise gives "18,640.75" rather than "18640.75"; rupeesToPaise reads it back.
+  const [amount, setAmount] = useState(existing ? formatPaise(existing.amountPaise) : "");
   const [entryDate, setEntryDate] = useState(existing?.entryDate ?? todayISO());
   const [categoryId, setCategoryId] = useState(existing?.category?.id ?? "");
   const [receivedFrom, setReceivedFrom] = useState(existing?.receivedFrom ?? "");

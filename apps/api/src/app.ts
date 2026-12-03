@@ -23,6 +23,13 @@ import { createMailer, type Mailer } from "./lib/mailer.js";
 
 export const SESSION_COOKIE = "tem_session";
 
+/** Unique indexes in schema.ts, in words people understand. */
+const DUPLICATE_MESSAGES: Record<string, string> = {
+  projects_name_live_idx: "A project with that name already exists",
+  users_email_lower_idx: "Someone already uses that email",
+  categories_name_lower_idx: "A category with that name already exists",
+};
+
 export interface AuthUser {
   id: string;
   name: string;
@@ -146,7 +153,8 @@ export async function buildApp(opts: { db: DB; env: Env; storage?: Storage; mail
     }
     const pgCode = (err as { code?: string; cause?: { code?: string } }).cause?.code ?? (err as { code?: string }).code;
     if (pgCode === "23505") {
-      return reply.status(409).send({ error: "duplicate", message: "That name or email is already in use" });
+      const constraint = (err as { cause?: { constraint?: string } }).cause?.constraint ?? (err as { constraint?: string }).constraint ?? "";
+      return reply.status(409).send({ error: "duplicate", message: DUPLICATE_MESSAGES[constraint] ?? "That name or email is already in use" });
     }
     const status = (err as { statusCode?: number }).statusCode;
     if (status === 429) {

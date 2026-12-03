@@ -334,3 +334,24 @@ describe("forgot password by email", () => {
     expect(sent).toHaveLength(2);
   });
 });
+
+// ---------------------------------------------------------------------------
+describe("found in QA on the Docker build", () => {
+  it("refuses impossible dates with a 400, not a server error", async () => {
+    const project = await admin.post("/projects", { name: "QA Bad Date", startDate: "2026-02-30" });
+    expect(project.status).toBe(400);
+    const entry = await admin.post("/transactions", { type: "debit", projectId, categoryId: materials, amountPaise: 100, entryDate: "2026-04-31" });
+    expect(entry.status).toBe(400);
+    const report = await admin.get(`/reports?format=xlsx&kind=team&period=day&date=2026-02-29`);
+    expect(report.status).toBe(400); // 2026 is not a leap year
+  });
+
+  it("names what is duplicated", async () => {
+    const dup = await admin.post("/projects", { name: "metro office block", startDate: "2026-10-01" });
+    expect(dup.status).toBe(409);
+    expect(dup.body.message).toBe("A project with that name already exists");
+    const cat = await admin.post("/categories", { name: "materials" });
+    expect(cat.body.message).toBe("A category with that name already exists");
+  });
+});
+
