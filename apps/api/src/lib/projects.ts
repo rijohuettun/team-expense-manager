@@ -1,8 +1,10 @@
-import { and, eq, isNull, lt, sql, count } from "drizzle-orm";
+import { and, eq, isNotNull, isNull, lt, sql, count } from "drizzle-orm";
 import { RECYCLE_BIN_DAYS, type ProjectDTO } from "@tem/shared";
 import type { DB } from "../db/index.js";
 import { projects, transactions, type Project } from "../db/schema.js";
 import { conflict, notFound } from "./errors.js";
+import { purgeAttachmentFiles, recycleCutoff } from "./attachments.js";
+import type { Storage } from "./storage.js";
 
 /** Per-project money totals over live (not deleted) entries. */
 export function projectTotalsSubquery(db: DB) {
@@ -58,13 +60,17 @@ export function assertProjectOpen(p: Project) {
   }
 }
 
-/** Permanently removes projects that have been in the recycle bin for more than 30 days. */
-export async function purgeDeletedProjects(db: DB, now = new Date()): Promise<string[]> {
-  const cutoff = new Date(now.getTime() - RECYCLE_BIN_DAYS * 24 * 60 * 60 * 1000);
-  // Phase 2: delete the purged entries' attachment files from object storage first.
+/**
+ * Permanently removes projects that have been in the recycle bin for more than 30 days, and entries
+ * deleted more than 30 days ago, together with their files in storage.
+ */
+export async function purgeDeletedProjects(db: DB, storage?: Storage, now = new Date()): Promise<string[]> {
+  const cutoff = recycleCutoff(now);
+  if (storage) await purgeAttachmentFiles(db, storage, cutoff);
   const removed = await db
     .delete(projects)
     .where(lt(projects.deletedAt, cutoff))
     .returning({ id: projects.id });
+  await db.delete(transactions).where(and(isNotNull(transactions.deletedAt), lt(transactions.deletedAt, cutoff)));
   return removed.map((r) => r.id);
 }

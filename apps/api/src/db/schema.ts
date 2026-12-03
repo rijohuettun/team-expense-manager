@@ -111,7 +111,7 @@ export const transactions = pgTable(
   ],
 );
 
-/** Receipt photos on debits, payment proof on credits. Used from Phase 2. */
+/** Receipt photos on debits, payment proof (photo or PDF) on credits. Files live in object storage. */
 export const attachments = pgTable(
   "attachments",
   {
@@ -120,14 +120,40 @@ export const attachments = pgTable(
       .notNull()
       .references(() => transactions.id, { onDelete: "cascade" }),
     storageKey: text("storage_key").notNull(),
+    fileName: text("file_name").notNull().default(""),
     mimeType: text("mime_type").notNull(),
     sizeBytes: integer("size_bytes").notNull(),
+    uploadedBy: uuid("uploaded_by").references(() => users.id, { onDelete: "set null" }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
-  (t) => [index("attachments_transaction_idx").on(t.transactionId)],
+  (t) => [
+    index("attachments_transaction_idx").on(t.transactionId),
+    uniqueIndex("attachments_storage_key_idx").on(t.storageKey),
+  ],
+);
+
+/** Forgot-password links: only a SHA-256 hash of the token is stored. Single use, short-lived. */
+export const passwordResets = pgTable(
+  "password_resets",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    tokenHash: text("token_hash").notNull(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    usedAt: timestamp("used_at", { withTimezone: true }),
+    requestedIp: text("requested_ip"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [
+    uniqueIndex("password_resets_token_hash_idx").on(t.tokenHash),
+    index("password_resets_user_created_idx").on(t.userId, t.createdAt),
+  ],
 );
 
 export type User = typeof users.$inferSelect;
 export type Project = typeof projects.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;
+export type Attachment = typeof attachments.$inferSelect;

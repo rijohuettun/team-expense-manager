@@ -3,6 +3,7 @@ import { and, desc, eq, gte, sql } from "drizzle-orm";
 import { dashboardQuerySchema, type DashboardDTO } from "@tem/shared";
 import { categories, projects, transactions, users } from "../db/schema.js";
 import { toTransactionDTO } from "../lib/dto.js";
+import { attachmentCounts } from "../lib/attachments.js";
 import { getLiveProject } from "../lib/projects.js";
 import { countCredits, countDebits, entryConditions, selectTransactionRows, sumReceived, sumSpent } from "../lib/queries.js";
 
@@ -62,6 +63,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
       selectTransactionRows(db, inRange).limit(6),
     ]);
 
+    const counts = await attachmentCounts(db, recent.map((r) => r.id));
     const received = Number(totals?.received ?? 0);
     const spent = Number(totals?.spent ?? 0);
     const monthMap = new Map(byMonth.map((m) => [m.month, m]));
@@ -81,7 +83,7 @@ export async function dashboardRoutes(app: FastifyInstance) {
         receivedPaise: Number(monthMap.get(m)?.received ?? 0),
         spentPaise: Number(monthMap.get(m)?.spent ?? 0),
       })),
-      recent: recent.map((r) => toTransactionDTO(r, req.authUser)),
+      recent: recent.map((r) => toTransactionDTO(r, req.authUser, counts.get(r.id) ?? 0)),
     };
   });
 }

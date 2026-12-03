@@ -12,7 +12,7 @@ const app = await buildApp({ db, env });
 
 async function purge() {
   try {
-    const removed = await purgeDeletedProjects(db);
+    const removed = await purgeDeletedProjects(db, app.storage);
     if (removed.length) app.log.info({ removed }, "Purged projects deleted more than 30 days ago");
   } catch (err) {
     app.log.error(err, "Project purge failed");

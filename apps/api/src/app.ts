@@ -16,6 +16,10 @@ import { categoryRoutes } from "./routes/categories.js";
 import { projectRoutes } from "./routes/projects.js";
 import { transactionRoutes } from "./routes/transactions.js";
 import { dashboardRoutes } from "./routes/dashboard.js";
+import { fileRoutes } from "./routes/files.js";
+import { reportRoutes } from "./routes/reports.js";
+import { createStorage, type Storage } from "./lib/storage.js";
+import { createMailer, type Mailer } from "./lib/mailer.js";
 
 export const SESSION_COOKIE = "tem_session";
 
@@ -32,6 +36,8 @@ declare module "fastify" {
   interface FastifyInstance {
     db: DB;
     env: Env;
+    storage: Storage;
+    mailer: Mailer | null;
     authenticate: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
     requireAdmin: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
     issueSession: (reply: FastifyReply, user: { id: string; tokenVersion: number }) => Promise<void>;
@@ -52,7 +58,7 @@ declare module "@fastify/jwt" {
   }
 }
 
-export async function buildApp(opts: { db: DB; env: Env }): Promise<FastifyInstance> {
+export async function buildApp(opts: { db: DB; env: Env; storage?: Storage; mailer?: Mailer | null }): Promise<FastifyInstance> {
   const { db, env } = opts;
   const app = Fastify({
     logger: env.NODE_ENV === "test" ? false : { level: env.LOG_LEVEL },
@@ -62,6 +68,8 @@ export async function buildApp(opts: { db: DB; env: Env }): Promise<FastifyInsta
 
   app.decorate("db", db);
   app.decorate("env", env);
+  app.decorate("storage", opts.storage ?? createStorage(env));
+  app.decorate("mailer", opts.mailer === undefined ? createMailer(env) : opts.mailer);
   app.decorateRequest("authUser", null as unknown as AuthUser);
 
   await app.register(helmet, { contentSecurityPolicy: false });
@@ -162,6 +170,8 @@ export async function buildApp(opts: { db: DB; env: Env }): Promise<FastifyInsta
   await app.register(projectRoutes, { prefix: "/projects" });
   await app.register(transactionRoutes, { prefix: "/transactions" });
   await app.register(dashboardRoutes, { prefix: "/dashboard" });
+  await app.register(reportRoutes, { prefix: "/reports" });
+  await app.register(fileRoutes, { prefix: "/files" });
 
   return app;
 }
