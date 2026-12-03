@@ -12,6 +12,7 @@ import { useUrlState } from "@/lib/url-state";
 import { Badge, Card, Empty, Field, PageHeader, Select, Spinner, cx } from "@/components/ui";
 import { Money } from "@/components/money";
 import { ProjectSelect } from "@/components/project-select";
+import { AttachmentCount } from "@/components/attachments";
 
 export default function DashboardPage() {
   return (
@@ -147,7 +148,10 @@ function Dashboard() {
                   <Badge tone={t.type === "credit" ? "credit" : "neutral"}>{t.type}</Badge>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{t.description || (t.type === "credit" ? "Client payment" : t.category?.name)}</p>
-                    <p className="truncate text-xs text-muted">{t.project.name} · {t.user.name} · {shortDate(t.entryDate)}</p>
+                    <p className="flex items-center gap-1.5 text-xs text-muted">
+                      <span className="truncate">{t.project.name} · {t.user.name} · {shortDate(t.entryDate)}</span>
+                      <AttachmentCount count={t.attachmentCount} className="shrink-0" />
+                    </p>
                   </div>
                   <Money paise={t.amountPaise} type={t.type} className="text-sm font-semibold" />
                 </Link>

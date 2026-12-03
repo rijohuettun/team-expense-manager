@@ -26,6 +26,10 @@ RUN addgroup -S app && adduser -S app -G app
 COPY --from=prod-deps /repo/node_modules ./node_modules
 COPY --from=build /repo/apps/api/dist ./apps/api/dist
 COPY --from=build /repo/apps/api/drizzle ./apps/api/drizzle
+# Report fonts (Carlito, SIL Open Font License; see assets/fonts/OFL.txt)
+COPY --from=build /repo/apps/api/assets ./apps/api/assets
+# Receipt files with STORAGE_DRIVER=local (a named volume is mounted here)
+RUN mkdir -p /app/data/uploads && chown -R app:app /app/data
 USER app
 EXPOSE 4000
 # Runs pending migrations on start (RUN_MIGRATIONS=true), then serves the API.

@@ -11,6 +11,7 @@ import { useUrlState } from "@/lib/url-state";
 import { Badge, Button, Card, Empty, Field, Input, PageHeader, Select, Spinner } from "@/components/ui";
 import { Money } from "@/components/money";
 import { ProjectSelect } from "@/components/project-select";
+import { AttachmentCount } from "@/components/attachments";
 
 export default function TransactionsPage() {
   return (
@@ -133,7 +134,12 @@ function Transactions() {
                     <td className="px-2 py-3">{t.user.name}</td>
                     <td className="px-2 py-3"><Badge tone={t.type === "credit" ? "credit" : "neutral"}>{t.type}</Badge></td>
                     <td className="px-2 py-3 text-muted">{t.type === "debit" ? t.category?.name : t.receivedFrom}</td>
-                    <td className="max-w-64 truncate px-2 py-3"><Link href={`/transactions/${t.id}`} className="hover:underline">{t.description || "—"}</Link></td>
+                    <td className="max-w-64 px-2 py-3">
+                      <div className="flex items-center gap-2">
+                        <Link href={`/transactions/${t.id}`} className="truncate hover:underline">{t.description || "—"}</Link>
+                        <AttachmentCount count={t.attachmentCount} className="shrink-0" />
+                      </div>
+                    </td>
                     <td className="px-4 py-3 text-right font-semibold"><Money paise={t.amountPaise} type={t.type} /></td>
                   </tr>
                 ))}
@@ -146,7 +152,10 @@ function Transactions() {
                     <Badge tone={t.type === "credit" ? "credit" : "neutral"}>{t.type}</Badge>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{t.description || (t.type === "credit" ? "Client payment" : t.category?.name)}</p>
-                      <p className="truncate text-xs text-muted">{shortDate(t.entryDate)} · {t.project.name} · {t.user.name}</p>
+                      <p className="flex items-center gap-1.5 text-xs text-muted">
+                        <span className="truncate">{shortDate(t.entryDate)} · {t.project.name} · {t.user.name}</span>
+                        <AttachmentCount count={t.attachmentCount} className="shrink-0" />
+                      </p>
                     </div>
                     <Money paise={t.amountPaise} type={t.type} className="text-sm font-semibold" />
                   </Link>

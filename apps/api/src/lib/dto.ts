@@ -18,7 +18,7 @@ export interface TransactionRow {
   categoryName: string | null;
 }
 
-export function toTransactionDTO(r: TransactionRow, viewer: { id: string; role: string }): TransactionDTO {
+export function toTransactionDTO(r: TransactionRow, viewer: { id: string; role: string }, attachmentCount = 0): TransactionDTO {
   return {
     id: r.id,
     type: r.type,
@@ -32,6 +32,7 @@ export function toTransactionDTO(r: TransactionRow, viewer: { id: string; role: 
     createdAt: r.createdAt.toISOString(),
     updatedAt: r.updatedAt.toISOString(),
     canEdit: r.projectStatus === "active" && (viewer.role === "admin" || viewer.id === r.userId),
+    attachmentCount,
   };
 }
 

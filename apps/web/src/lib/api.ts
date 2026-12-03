@@ -30,7 +30,13 @@ export async function api<T>(path: string, init: { method?: string; body?: unkno
     body: init.body !== undefined ? JSON.stringify(init.body) : undefined,
   });
   const text = await res.text();
-  const data = text ? JSON.parse(text) : null;
+  let data: unknown = null;
+  try {
+    data = text ? JSON.parse(text) : null;
+  } catch {
+    // A proxy error page (the API is down or restarting) rather than an API answer.
+    if (res.ok) throw new ApiRequestError(502, "bad_response", "The server sent an unexpected answer. Try again");
+  }
   if (!res.ok) {
     const err = (data ?? {}) as Partial<ApiError>;
     throw new ApiRequestError(res.status, err.error ?? "error", err.message ?? "Something went wrong", err.issues);

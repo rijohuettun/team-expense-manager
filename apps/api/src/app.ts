@@ -16,8 +16,19 @@ import { categoryRoutes } from "./routes/categories.js";
 import { projectRoutes } from "./routes/projects.js";
 import { transactionRoutes } from "./routes/transactions.js";
 import { dashboardRoutes } from "./routes/dashboard.js";
+import { fileRoutes } from "./routes/files.js";
+import { reportRoutes } from "./routes/reports.js";
+import { createStorage, type Storage } from "./lib/storage.js";
+import { createMailer, type Mailer } from "./lib/mailer.js";
 
 export const SESSION_COOKIE = "tem_session";
+
+/** Unique indexes in schema.ts, in words people understand. */
+const DUPLICATE_MESSAGES: Record<string, string> = {
+  projects_name_live_idx: "A project with that name already exists",
+  users_email_lower_idx: "Someone already uses that email",
+  categories_name_lower_idx: "A category with that name already exists",
+};
 
 export interface AuthUser {
   id: string;
@@ -32,6 +43,8 @@ declare module "fastify" {
   interface FastifyInstance {
     db: DB;
     env: Env;
+    storage: Storage;
+    mailer: Mailer | null;
     authenticate: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
     requireAdmin: (req: FastifyRequest, reply: FastifyReply) => Promise<void>;
     issueSession: (reply: FastifyReply, user: { id: string; tokenVersion: number }) => Promise<void>;
@@ -52,7 +65,7 @@ declare module "@fastify/jwt" {
   }
 }
 
-export async function buildApp(opts: { db: DB; env: Env }): Promise<FastifyInstance> {
+export async function buildApp(opts: { db: DB; env: Env; storage?: Storage; mailer?: Mailer | null }): Promise<FastifyInstance> {
   const { db, env } = opts;
   const app = Fastify({
     logger: env.NODE_ENV === "test" ? false : { level: env.LOG_LEVEL },
@@ -62,6 +75,8 @@ export async function buildApp(opts: { db: DB; env: Env }): Promise<FastifyInsta
 
   app.decorate("db", db);
   app.decorate("env", env);
+  app.decorate("storage", opts.storage ?? createStorage(env));
+  app.decorate("mailer", opts.mailer === undefined ? createMailer(env) : opts.mailer);
   app.decorateRequest("authUser", null as unknown as AuthUser);
 
   await app.register(helmet, { contentSecurityPolicy: false });
@@ -134,11 +149,16 @@ export async function buildApp(opts: { db: DB; env: Env }): Promise<FastifyInsta
       });
     }
     if (err instanceof HttpError) {
-      return reply.status(err.statusCode).send({ error: err.code, message: err.message });
+      return reply.status(err.statusCode).send({
+        error: err.code,
+        message: err.message,
+        ...(err.field ? { issues: [{ path: err.field, message: err.message }] } : {}),
+      });
     }
     const pgCode = (err as { code?: string; cause?: { code?: string } }).cause?.code ?? (err as { code?: string }).code;
     if (pgCode === "23505") {
-      return reply.status(409).send({ error: "duplicate", message: "That name or email is already in use" });
+      const constraint = (err as { cause?: { constraint?: string } }).cause?.constraint ?? (err as { constraint?: string }).constraint ?? "";
+      return reply.status(409).send({ error: "duplicate", message: DUPLICATE_MESSAGES[constraint] ?? "That name or email is already in use" });
     }
     const status = (err as { statusCode?: number }).statusCode;
     if (status === 429) {
@@ -162,6 +182,8 @@ export async function buildApp(opts: { db: DB; env: Env }): Promise<FastifyInsta
   await app.register(projectRoutes, { prefix: "/projects" });
   await app.register(transactionRoutes, { prefix: "/transactions" });
   await app.register(dashboardRoutes, { prefix: "/dashboard" });
+  await app.register(reportRoutes, { prefix: "/reports" });
+  await app.register(fileRoutes, { prefix: "/files" });
 
   return app;
 }

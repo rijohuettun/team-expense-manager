@@ -59,7 +59,11 @@ export function formatRupees(paise: number): string {
 const isoDate = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD")
-  .refine((v) => !Number.isNaN(Date.parse(`${v}T00:00:00Z`)), "Not a real date");
+  // Round-trip check: JavaScript quietly rolls 2026-02-30 over to 2 March, which the database then refuses.
+  .refine((v) => {
+    const d = new Date(`${v}T00:00:00Z`);
+    return !Number.isNaN(d.getTime()) && d.toISOString().slice(0, 10) === v;
+  }, "Not a real date");
 
 const uuid = z.uuid();
 const name = z.string().trim().min(1, "Required").max(120);
@@ -263,6 +267,9 @@ export interface TransactionDTO {
   createdAt: string;
   updatedAt: string;
   canEdit: boolean;
+  attachmentCount: number;
+  /** Only on the single-entry endpoint. */
+  attachments?: AttachmentDTO[];
 }
 
 export interface TransactionListDTO {
@@ -281,6 +288,91 @@ export interface DashboardDTO {
   byCategory: { categoryId: string; name: string; spentPaise: number }[];
   byMonth: { month: string; receivedPaise: number; spentPaise: number }[];
   recent: TransactionDTO[];
+}
+
+// ---------------------------------------------------------------------------
+// Attachments: receipt photos (debits) and payment proof (credits)
+// ---------------------------------------------------------------------------
+
+export const ATTACHMENT_TYPES = ["image/jpeg", "image/png", "image/webp", "application/pdf"] as const;
+export type AttachmentType = (typeof ATTACHMENT_TYPES)[number];
+export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+export const MAX_ATTACHMENTS_PER_ENTRY = 5;
+
+export const attachmentUploadSchema = z.object({
+  contentType: z.enum(ATTACHMENT_TYPES, { message: "Use a JPG, PNG or WebP photo, or a PDF" }),
+  sizeBytes: z.number().int().positive().max(MAX_ATTACHMENT_BYTES, "Files must be 10 MB or smaller"),
+  fileName: z.string().trim().max(200).default(""),
+});
+
+export const attachmentConfirmSchema = z.object({
+  key: z.string().min(1).max(300),
+  fileName: z.string().trim().max(200).default(""),
+});
+
+export interface AttachmentDTO {
+  id: string;
+  fileName: string;
+  mimeType: string;
+  sizeBytes: number;
+  /** Short-lived link for viewing; ask the API again after it expires. */
+  url: string;
+  createdAt: string;
+}
+
+export interface UploadTargetDTO {
+  key: string;
+  url: string;
+  method: "PUT";
+  headers: Record<string, string>;
+}
+
+// ---------------------------------------------------------------------------
+// Reports
+// ---------------------------------------------------------------------------
+
+export const REPORT_KINDS = ["individual", "team", "category"] as const;
+export type ReportKind = (typeof REPORT_KINDS)[number];
+export const REPORT_PERIODS = ["day", "month", "project", "range"] as const;
+export type ReportPeriod = (typeof REPORT_PERIODS)[number];
+
+export const reportQuerySchema = z
+  .object({
+    format: z.enum(["xlsx", "pdf"]),
+    kind: z.enum(REPORT_KINDS),
+    /** Omit for all projects. */
+    projectId: uuid.optional(),
+    /** Required for individual reports; optional filter for category-wise. */
+    userId: uuid.optional(),
+    period: z.enum(REPORT_PERIODS),
+    date: isoDate.optional(),
+    month: z.string().regex(/^\d{4}-(0[1-9]|1[0-2])$/, "Use YYYY-MM").optional(),
+    from: isoDate.optional(),
+    to: isoDate.optional(),
+  })
+  .superRefine((v, ctx) => {
+    const need = (field: string, message: string) => ctx.addIssue({ code: "custom", path: [field], message });
+    if (v.kind === "individual" && !v.userId) need("userId", "Pick a person for an individual report");
+    if (v.period === "day" && !v.date) need("date", "Pick a day");
+    if (v.period === "month" && !v.month) need("month", "Pick a month");
+    if (v.period === "project" && !v.projectId) need("projectId", "Pick a project for a whole-project report");
+    if (v.period === "range") {
+      if (!v.from || !v.to) need("from", "Pick both dates");
+      else if (v.from > v.to) need("to", "The end date is before the start date");
+    }
+  });
+export type ReportQuery = z.infer<typeof reportQuerySchema>;
+
+// ---------------------------------------------------------------------------
+// Password reset by email
+// ---------------------------------------------------------------------------
+
+export const forgotPasswordSchema = z.object({ email });
+export const resetPasswordSchema = z.object({ token: z.string().min(20).max(200), newPassword: password });
+
+export interface AuthOptionsDTO {
+  /** True when an email service is configured, so "Forgot password?" can send a link. */
+  passwordResetByEmail: boolean;
 }
 
 export interface ApiError {
