@@ -1,0 +1,25 @@
+{
+  "name": "team-expense-manager",
+  "private": true,
+  "version": "0.1.0",
+  "description": "Team Expense Manager: project-wise expense and client-payment tracking for a construction company",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev:api": "npm run dev -w @tem/api",
+    "dev:web": "npm run dev -w @tem/web",
+    "build": "npm run build -w @tem/api && npm run build -w @tem/web",
+    "test": "npm run test -w @tem/api",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "db:migrate": "npm run db:migrate -w @tem/api",
+    "db:seed": "npm run db:seed -w @tem/api"
+  },
+  "devDependencies": {
+    "typescript": "~6.0.3"
+  }
+}
