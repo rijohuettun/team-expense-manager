@@ -1,11 +1,11 @@
 import type { FastifyInstance } from "fastify";
 import { reportQuerySchema } from "@tem/shared";
+import { APP_TIME_ZONE } from "../lib/dates.js";
 import { HttpError } from "../lib/errors.js";
 import { buildReportData } from "../lib/reports/data.js";
 import { buildPdf, PDF_MAX_ENTRIES } from "../lib/reports/pdf.js";
 import { buildXlsx } from "../lib/reports/xlsx.js";
 
-const TIME_ZONE = "Asia/Kolkata";
 
 const MIME = {
   xlsx: "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
@@ -21,7 +21,7 @@ export async function reportRoutes(app: FastifyInstance) {
 
   app.get("/", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
     const q = reportQuerySchema.parse(req.query);
-    const data = await buildReportData(app.db, q, { company: app.env.COMPANY_NAME, timeZone: TIME_ZONE });
+    const data = await buildReportData(app.db, q, { company: app.env.COMPANY_NAME, timeZone: APP_TIME_ZONE });
 
     let body: Buffer;
     if (q.format === "pdf") {

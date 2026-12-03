@@ -16,6 +16,7 @@ import type { DB } from "../db/index.js";
 import { randomUUID } from "node:crypto";
 import { attachments, categories, projects, transactions, users } from "../db/schema.js";
 import { attachmentCounts, toAttachmentDTOs } from "../lib/attachments.js";
+import { assertNotFuture } from "../lib/dates.js";
 import { badRequest, forbidden, notFound } from "../lib/errors.js";
 import { toTransactionDTO } from "../lib/dto.js";
 import { assertProjectOpen, getLiveProject } from "../lib/projects.js";
@@ -86,6 +87,7 @@ export async function transactionRoutes(app: FastifyInstance) {
   /** Admin and members can record debits (expenses) and credits (client payments) on active projects. */
   app.post("/", { preHandler: app.authenticate }, async (req, reply) => {
     const input = transactionCreateSchema.parse(req.body);
+    assertNotFuture(input.entryDate);
     const project = await getLiveProject(db, input.projectId);
     assertProjectOpen(project);
 
@@ -107,6 +109,7 @@ export async function transactionRoutes(app: FastifyInstance) {
   app.patch("/:id", { preHandler: app.authenticate }, async (req) => {
     const { id } = idParam.parse(req.params);
     const input = transactionUpdateSchema.parse(req.body);
+    if (input.entryDate) assertNotFuture(input.entryDate);
     const existing = await loadEditable(db, id, req.authUser);
 
     if (existing.type === "debit") {

@@ -3,6 +3,7 @@ import type { ReportQuery } from "@tem/shared";
 import type { DB } from "../../db/index.js";
 import { attachments, categories, projects, transactions, users } from "../../db/schema.js";
 import { badRequest } from "../errors.js";
+import { todayIn } from "../dates.js";
 import { getLiveProject } from "../projects.js";
 import { entryConditions, sumReceived, sumSpent } from "../queries.js";
 
@@ -38,11 +39,6 @@ export interface ReportData {
 
 const pad = (n: number) => String(n).padStart(2, "0");
 
-/** Today's date (YYYY-MM-DD) in the given time zone. */
-export function todayIn(timeZone: string, now = new Date()): string {
-  const parts = new Intl.DateTimeFormat("en-CA", { timeZone, year: "numeric", month: "2-digit", day: "2-digit" }).format(now);
-  return parts; // en-CA formats as YYYY-MM-DD
-}
 
 export function longDate(iso: string): string {
   const [y, m, d] = iso.split("-").map(Number) as [number, number, number];

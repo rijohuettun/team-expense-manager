@@ -101,7 +101,7 @@ Verify your sending domain in Resend, then set `RESEND_API_KEY`, `MAIL_FROM` (e.
 ## Project rules
 
 - Projects: only **active** projects take new or changed entries. Only a **closed** project can be deleted, and the admin must type its name. Deleted projects stay in the recycle bin for 30 days (restorable), then are purged with their entries.
-- Entries: the person who recorded an entry, or the admin, can edit or delete it while its project is active. Debits need a category; credits take "Received from" (defaults to the project's client).
+- Entries: the person who recorded an entry, or the admin, can edit or delete it while its project is active. Debits need a category; credits take "Received from" (defaults to the project's client). Dates can't be later than today, India time: entries record money that has already moved, so a post-dated cheque is entered on the day it clears.
 - Accounts: the admin adds members up to `SEAT_LIMIT` and gets a one-time temporary password to share. Switching a member off or resetting their password signs them out everywhere.
 - Files: JPG, PNG, WebP or PDF, up to 10 MB and 5 per entry. Photos are shrunk to 1600 px JPEG on the phone before upload. The same people who can edit an entry can add or remove its files, and only while the project is active.
 - Reports: every signed-in person can download any report (they can already see every entry). Excel has a summary, the client payments and every line; PDF stops at 3,000 lines and asks for Excel instead.

@@ -4,6 +4,8 @@ export class HttpError extends Error {
     public readonly statusCode: number,
     public readonly code: string,
     message: string,
+    /** The form field the message belongs to, so the web form can show it under that field. */
+    public readonly field?: string,
   ) {
     super(message);
   }

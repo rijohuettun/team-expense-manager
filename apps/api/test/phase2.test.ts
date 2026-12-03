@@ -9,6 +9,7 @@ import { ADMIN, client, login, setup, type Ctx } from "./helpers.js";
 import type { MailMessage } from "../src/lib/mailer.js";
 import { passwordResets } from "../src/db/schema.js";
 import { purgeDeletedProjects } from "../src/lib/projects.js";
+import { assertNotFuture, todayIn } from "../src/lib/dates.js";
 
 const sent: MailMessage[] = [];
 const fakeMailer = { send: async (m: MailMessage) => void sent.push(m) };
@@ -352,6 +353,36 @@ describe("found in QA on the Docker build", () => {
     expect(dup.body.message).toBe("A project with that name already exists");
     const cat = await admin.post("/categories", { name: "materials" });
     expect(cat.body.message).toBe("A category with that name already exists");
+  });
+});
+
+// ---------------------------------------------------------------------------
+describe("entry dates can't be in the future (India time)", () => {
+  const addDays = (iso: string, n: number) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86_400_000).toISOString().slice(0, 10);
+
+  it("refuses a future-dated expense and a post-dated cheque, and says which field", async () => {
+    const tomorrow = addDays(todayIn(), 1);
+    const debit = await member.post("/transactions", { type: "debit", projectId, categoryId: materials, amountPaise: 500000, entryDate: tomorrow });
+    expect(debit.status).toBe(400);
+    expect(debit.body).toMatchObject({ error: "future_date", issues: [{ path: "entryDate", message: "The date can't be later than today" }] });
+    const cheque = await member.post("/transactions", { type: "credit", projectId, amountPaise: 500000, entryDate: "2099-01-10" });
+    expect(cheque.status).toBe(400);
+  });
+
+  it("accepts today and won't let an existing entry move into the future", async () => {
+    const today = await member.post("/transactions", { type: "debit", projectId, categoryId: materials, amountPaise: 1000, entryDate: todayIn() });
+    expect(today.status).toBe(201);
+    const id = today.body.transaction.id;
+    expect((await member.patch(`/transactions/${id}`, { entryDate: addDays(todayIn(), 30) })).status).toBe(400);
+    expect((await member.patch(`/transactions/${id}`, { description: "date untouched" })).status).toBe(200);
+  });
+
+  it("uses India time, not the server's clock", () => {
+    // 20:00 UTC on 3 Dec is already 01:30 on 4 Dec in Kerala.
+    const lateUtc = new Date("2026-12-03T20:00:00Z");
+    expect(todayIn(undefined, lateUtc)).toBe("2026-12-04");
+    expect(() => assertNotFuture("2026-12-04", lateUtc)).not.toThrow();
+    expect(() => assertNotFuture("2026-12-05", lateUtc)).toThrow("later than today");
   });
 });
 

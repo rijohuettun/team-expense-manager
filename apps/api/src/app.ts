@@ -149,7 +149,11 @@ export async function buildApp(opts: { db: DB; env: Env; storage?: Storage; mail
       });
     }
     if (err instanceof HttpError) {
-      return reply.status(err.statusCode).send({ error: err.code, message: err.message });
+      return reply.status(err.statusCode).send({
+        error: err.code,
+        message: err.message,
+        ...(err.field ? { issues: [{ path: err.field, message: err.message }] } : {}),
+      });
     }
     const pgCode = (err as { code?: string; cause?: { code?: string } }).cause?.code ?? (err as { code?: string }).code;
     if (pgCode === "23505") {
