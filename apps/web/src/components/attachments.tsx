@@ -105,7 +105,7 @@ export function FilePicker({ disabled, room, onFiles, onError }: { disabled?: bo
   }
 
   const off = disabled || busy || room <= 0;
-  const btn = "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-dashed border-zinc-400 px-3 text-sm font-semibold hover:bg-soft disabled:cursor-not-allowed disabled:text-zinc-400 sm:flex-none";
+  const btn = "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg border border-dashed border-brand/50 px-3 text-sm font-semibold text-brand hover:bg-brand-soft disabled:cursor-not-allowed disabled:border-line disabled:text-muted/50 sm:flex-none";
   return (
     <div className="flex flex-wrap gap-2">
       {coarse && (
@@ -148,7 +148,7 @@ function Thumb({ name, type, src, href, onRemove, busy }: { name: string; type: 
           aria-label={`Remove ${name}`}
           className="absolute -top-3.5 -right-3.5 grid size-11 place-items-center"
         >
-          <span className="grid size-6 place-items-center rounded-full bg-ink text-white ring-2 ring-white"><X className="size-3.5" aria-hidden /></span>
+          <span className="grid size-6 place-items-center rounded-full bg-navy text-white ring-2 ring-white"><X className="size-3.5" aria-hidden /></span>
         </button>
       )}
     </li>

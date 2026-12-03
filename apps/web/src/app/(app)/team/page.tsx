@@ -37,7 +37,7 @@ export default function TeamPage() {
         actions={<Button disabled={full} title={full ? "All accounts in your package are in use" : undefined} onClick={() => setDialog({ kind: "add" })}>+ Add member</Button>}
       />
       {(toggle.error || reset.error) && <Alert>{(toggle.error ?? reset.error)!.message}</Alert>}
-      <Card className="divide-y divide-zinc-100">
+      <Card className="divide-y divide-line/60">
         {items.map((u) => (
           <div key={u.id} className="flex flex-wrap items-center gap-3 p-4">
             <div className="min-w-0 flex-1">

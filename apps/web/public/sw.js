@@ -5,7 +5,7 @@
  * - Pages: network first; offline, the last copy of that page, or the offline page.
  * Bump VERSION to drop old caches.
  */
-const VERSION = "v1";
+const VERSION = "v2";
 const STATIC_CACHE = `tem-static-${VERSION}`;
 const PAGE_CACHE = `tem-pages-${VERSION}`;
 const OFFLINE_URL = "/offline";

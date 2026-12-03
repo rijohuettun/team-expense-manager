@@ -49,7 +49,7 @@ export default function EntryPage() {
         {t.canEdit ? (
           <EntryForm existing={t} />
         ) : (
-          <dl className="flex flex-col divide-y divide-zinc-100 text-sm">
+          <dl className="flex flex-col divide-y divide-line/60 text-sm">
             <Row k="Amount" v={<Money paise={t.amountPaise} type={t.type} className="text-lg font-bold" />} />
             <Row k="Type" v={t.type === "credit" ? "Credit · payment from client" : "Debit · expense"} />
             <Row k="Project" v={t.project.name} />
@@ -59,7 +59,7 @@ export default function EntryPage() {
             <Row k="Logged by" v={t.user.name} />
           </dl>
         )}
-        <div className={t.canEdit || (t.attachments?.length ?? 0) > 0 ? "mt-5 border-t border-zinc-100 pt-5" : undefined}>
+        <div className={t.canEdit || (t.attachments?.length ?? 0) > 0 ? "mt-5 border-t border-line/60 pt-5" : undefined}>
           <EntryAttachments
             entryId={t.id}
             attachments={t.attachments ?? []}

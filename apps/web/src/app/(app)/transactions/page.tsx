@@ -52,7 +52,7 @@ function Transactions() {
       <PageHeader
         title="Transactions"
         subtitle="Expenses (debit) and client payments (credit)"
-        actions={<Link href={query.projectId ? `/transactions/new?project=${query.projectId}` : "/transactions/new"} className="inline-flex min-h-11 items-center rounded-lg bg-ink px-4 text-sm font-semibold text-white hover:bg-zinc-700">+ New entry</Link>}
+        actions={<Link href={query.projectId ? `/transactions/new?project=${query.projectId}` : "/transactions/new"} className="inline-flex min-h-11 items-center rounded-lg border border-accent-edge bg-accent px-4 text-sm font-semibold text-ink hover:bg-accent-dark">+ New entry</Link>}
       />
 
       <Card className="grid grid-cols-2 gap-3 p-4 sm:grid-cols-3 lg:grid-cols-4">
@@ -98,9 +98,9 @@ function Transactions() {
 
       {d && (
         <div className="flex flex-wrap gap-2 text-xs">
-          <span className="rounded-full bg-ink px-3 py-1.5 font-semibold text-white">Received <Money paise={d.totals.receivedPaise} /></span>
-          <span className="rounded-full bg-zinc-700 px-3 py-1.5 font-semibold text-white">Spent <Money paise={d.totals.spentPaise} /></span>
-          <span className="rounded-full border-2 border-ink bg-white px-3 py-1 font-semibold">Net <Money paise={d.totals.netPaise} /></span>
+          <span className="rounded-full bg-credit px-3 py-1.5 font-semibold text-white">Received <Money paise={d.totals.receivedPaise} /></span>
+          <span className="rounded-full bg-brand px-3 py-1.5 font-semibold text-white">Spent <Money paise={d.totals.spentPaise} /></span>
+          <span className="rounded-full border-2 border-brand bg-white px-3 py-1 font-semibold">Net <Money paise={d.totals.netPaise} /></span>
           {d.spentByUser.map((u) => (
             <span key={u.userId} className="rounded-full border border-line bg-white px-3 py-1.5">{u.name} <Money paise={u.spentPaise} /></span>
           ))}
@@ -128,11 +128,11 @@ function Transactions() {
               </thead>
               <tbody>
                 {d.items.map((t) => (
-                  <tr key={t.id} className="border-t border-zinc-100 hover:bg-soft">
+                  <tr key={t.id} className="border-t border-line/60 hover:bg-soft">
                     <td className="px-4 py-3 whitespace-nowrap"><Link href={`/transactions/${t.id}`} className="hover:underline">{shortDate(t.entryDate)}</Link></td>
                     <td className="px-2 py-3">{t.project.name}</td>
                     <td className="px-2 py-3">{t.user.name}</td>
-                    <td className="px-2 py-3"><Badge tone={t.type === "credit" ? "credit" : "neutral"}>{t.type}</Badge></td>
+                    <td className="px-2 py-3"><Badge tone={t.type === "credit" ? "credit" : "debit"}>{t.type}</Badge></td>
                     <td className="px-2 py-3 text-muted">{t.type === "debit" ? t.category?.name : t.receivedFrom}</td>
                     <td className="max-w-64 px-2 py-3">
                       <div className="flex items-center gap-2">
@@ -145,11 +145,11 @@ function Transactions() {
                 ))}
               </tbody>
             </table>
-            <ul className="divide-y divide-zinc-100 md:hidden">
+            <ul className="divide-y divide-line/60 md:hidden">
               {d.items.map((t) => (
                 <li key={t.id}>
                   <Link href={`/transactions/${t.id}`} className="flex items-center gap-3 px-4 py-3 active:bg-soft">
-                    <Badge tone={t.type === "credit" ? "credit" : "neutral"}>{t.type}</Badge>
+                    <Badge tone={t.type === "credit" ? "credit" : "debit"}>{t.type}</Badge>
                     <div className="min-w-0 flex-1">
                       <p className="truncate text-sm font-semibold">{t.description || (t.type === "credit" ? "Client payment" : t.category?.name)}</p>
                       <p className="flex items-center gap-1.5 text-xs text-muted">

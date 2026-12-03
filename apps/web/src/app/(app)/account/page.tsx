@@ -35,7 +35,7 @@ export default function AccountPage() {
         </div>
         <Badge tone={user.role === "admin" ? "dark" : "neutral"}>{user.role}</Badge>
       </Card>
-      <Card className="divide-y divide-zinc-100">
+      <Card className="divide-y divide-line/60">
         {links.map((l) => (
           <Link key={l.href} href={l.href} className="flex min-h-12 items-center px-5 text-sm hover:bg-soft">
             <span className="flex-1">{l.label}</span>
