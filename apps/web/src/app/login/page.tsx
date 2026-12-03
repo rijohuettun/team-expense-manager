@@ -1,17 +1,19 @@
 "use client";
 
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import type { SessionUser } from "@tem/shared";
 import { api, errorMessage } from "@/lib/api";
-import { keys, useMe } from "@/lib/hooks";
+import { keys, useAuthOptions, useMe } from "@/lib/hooks";
 import { Alert, Button, Field, Input } from "@/components/ui";
 
 export default function LoginPage() {
   const router = useRouter();
   const qc = useQueryClient();
   const me = useMe();
+  const options = useAuthOptions();
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -49,7 +51,11 @@ export default function LoginPage() {
         <Field label="Email">{(id) => <Input id={id} name="email" type="email" autoComplete="email" required inputMode="email" />}</Field>
         <Field label="Password">{(id) => <Input id={id} name="password" type="password" autoComplete="current-password" required />}</Field>
         <Button type="submit" loading={busy} className="mt-1 min-h-12 text-base">Sign in</Button>
-        <p className="text-center text-sm text-muted">Forgot your password? Ask your admin to reset it.</p>
+        {options.data?.passwordResetByEmail ? (
+          <Link href="/forgot-password" className="flex min-h-11 items-center justify-center text-sm underline">Forgot password?</Link>
+        ) : (
+          <p className="text-center text-sm text-muted">Forgot your password? Ask your admin to reset it.</p>
+        )}
       </form>
     </main>
   );

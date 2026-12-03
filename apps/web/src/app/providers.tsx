@@ -3,6 +3,7 @@
 import { MutationCache, QueryCache, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { ApiRequestError } from "@/lib/api";
+import { PwaSetup } from "@/lib/pwa";
 
 /** Session ended or a temporary password must be replaced: send the person to the right page. */
 function handleAuthError(err: unknown) {
@@ -26,5 +27,10 @@ export function Providers({ children }: { children: ReactNode }) {
         },
       }),
   );
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      <PwaSetup />
+      {children}
+    </QueryClientProvider>
+  );
 }

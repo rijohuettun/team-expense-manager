@@ -8,3 +8,5 @@
 - Web filters live in the URL (`useUrlState`) so views can be bookmarked.
 - UI primitives are in `apps/web/src/components/ui.tsx` (plain Tailwind). When adding shadcn/ui, install components with the shadcn CLI only (they go to `components/ui/`) and replace primitives one at a time.
 - Keep touch targets at least 44px and check every screen at 390px wide.
+- Receipt files go browser → storage through signed links (`Storage` in `apps/api/src/lib/storage.ts`); the API only signs, checks (`head`) and records them. Don't stream file bytes through the API in s3 mode.
+- The service worker (`apps/web/public/sw.js`) must never cache `/api/*`. Bump its `VERSION` when changing what it caches.

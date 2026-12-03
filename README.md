@@ -9,8 +9,8 @@ Installable on phones and desktops (PWA). Standard package: 1 admin + 4 members.
 | Phase | Scope | State |
 |---|---|---|
 | 1 | Login, temporary passwords, team & seat limit, categories, projects (create / close / delete with 30-day recycle bin / restore), debit & credit entries, filters, dashboard | **Done** |
-| 2 | Receipt photos (Cloudflare R2, presigned uploads), Excel / PDF reports (individual, team, category-wise; day, month, whole project, date range), forgot-password email (Resend), offline app shell (Serwist) | Next |
-| 3 | Oracle Cloud deployment, nightly backups to R2, restore drill | After 2 |
+| 2 | Receipt photos and payment proof (Cloudflare R2 or server disk), Excel / PDF reports (individual, team, category-wise; day, month, whole project, date range), forgot-password email (Resend), offline app shell and install button | **Done** |
+| 3 | Oracle Cloud deployment, nightly backups to R2, restore drill | Next |
 
 ## Stack
 
@@ -43,6 +43,8 @@ Sign in with `ADMIN_EMAIL` / `ADMIN_PASSWORD` from `apps/api/.env`; you'll be as
 ```bash
 createdb expenses_test
 TEST_DATABASE_URL=postgres://postgres@127.0.0.1:5432/expenses_test npm test   # API integration tests (wipes that database)
+# Optional: the R2/S3 driver against a local mock (pip install "moto[server]")
+moto_server -p 9010 &  S3_TEST_ENDPOINT=http://127.0.0.1:9010 npm test
 npm run typecheck
 npm run build
 ```
@@ -67,10 +69,41 @@ expenses.example.com {
 }
 ```
 
-HTTPS is required for installing the app on phones and, from Phase 2, for the camera.
+HTTPS is required for installing the app on phones and for the camera.
+
+### Receipt files: Cloudflare R2 (recommended) or the server disk
+
+`STORAGE_DRIVER=local` keeps files in the `uploads` Docker volume; include it in backups. `STORAGE_DRIVER=s3` sends them to a bucket instead: the browser uploads and views files directly through 15-minute signed links, so file bytes never pass through the server.
+
+For Cloudflare R2:
+
+1. Create a bucket (e.g. `tem-receipts`); leave public access off.
+2. Create an R2 API token with **Object Read & Write** on that bucket only. Put its keys in `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY`, the bucket name in `S3_BUCKET`, and `https://<account id>.r2.cloudflarestorage.com` in `S3_ENDPOINT`.
+3. Add a CORS policy to the bucket so phones can upload to it (use your real app address):
+
+```json
+[
+  {
+    "AllowedOrigins": ["https://expenses.example.com"],
+    "AllowedMethods": ["PUT", "GET"],
+    "AllowedHeaders": ["content-type"],
+    "MaxAgeSeconds": 3600
+  }
+]
+```
+
+Files of deleted entries and projects are removed from the bucket when the 30-day recycle bin is purged.
+
+### Forgot-password email (Resend)
+
+Verify your sending domain in Resend, then set `RESEND_API_KEY`, `MAIL_FROM` (e.g. `Expenses <no-reply@example.com>`) and `APP_URL`. Without them the login page tells people to ask the admin, who can still reset passwords from Team & access. For local development, `MAIL_LOG=true` prints the email, link included, to the API console instead.
 
 ## Project rules
 
 - Projects: only **active** projects take new or changed entries. Only a **closed** project can be deleted, and the admin must type its name. Deleted projects stay in the recycle bin for 30 days (restorable), then are purged with their entries.
 - Entries: the person who recorded an entry, or the admin, can edit or delete it while its project is active. Debits need a category; credits take "Received from" (defaults to the project's client).
 - Accounts: the admin adds members up to `SEAT_LIMIT` and gets a one-time temporary password to share. Switching a member off or resetting their password signs them out everywhere.
+- Files: JPG, PNG, WebP or PDF, up to 10 MB and 5 per entry. Photos are shrunk to 1600 px JPEG on the phone before upload. The same people who can edit an entry can add or remove its files, and only while the project is active.
+- Reports: every signed-in person can download any report (they can already see every entry). Excel has a summary, the client payments and every line; PDF stops at 3,000 lines and asks for Excel instead.
+- Password reset by email: the answer is the same whether or not the email has an account; links work once, for 30 minutes; at most 3 per person per hour; using one signs out every other session.
+- Offline: the service worker keeps the app shell and the pages already opened, never anything from `/api`. With no connection the app says so; entries are not queued offline.

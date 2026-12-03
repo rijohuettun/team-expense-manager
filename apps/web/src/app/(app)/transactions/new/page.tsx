@@ -21,7 +21,6 @@ function NewEntry() {
       <Card className="p-5 sm:p-6">
         <EntryForm defaultProjectId={params.get("project") ?? undefined} />
       </Card>
-      <p className="text-center text-xs text-muted">Receipt photos come with the next update.</p>
     </div>
   );
 }

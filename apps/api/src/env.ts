@@ -38,6 +38,8 @@ const envSchema = z.object({
   /** Password-reset emails: leave RESEND_API_KEY empty to keep resets admin-only. */
   RESEND_API_KEY: z.string().optional(),
   MAIL_FROM: z.string().optional(),
+  /** Development only: print emails to the API log instead of sending them. */
+  MAIL_LOG: bool.default(false),
 
   /** First-run admin, created by the seed only when no admin exists. */
   ADMIN_NAME: z.string().default("Admin"),
@@ -54,6 +56,8 @@ function checkCombinations(env: Env): string[] {
       if (!env[k]) problems.push(`  ${k}: required when STORAGE_DRIVER=s3`);
     }
   }
+  if (env.MAIL_LOG && env.NODE_ENV === "production") problems.push("  MAIL_LOG: development only; set RESEND_API_KEY to send real emails");
+  if (env.MAIL_LOG && !env.APP_URL) problems.push("  APP_URL: required when MAIL_LOG is set (used in reset links)");
   if (env.RESEND_API_KEY) {
     if (!env.MAIL_FROM) problems.push("  MAIL_FROM: required when RESEND_API_KEY is set");
     if (!env.APP_URL) problems.push("  APP_URL: required when RESEND_API_KEY is set (used in reset links)");

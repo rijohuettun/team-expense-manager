@@ -28,7 +28,18 @@ export function resendMailer(apiKey: string, from: string): Mailer {
 
 /** Null when no email service is configured: "Forgot password?" then tells people to ask the admin. */
 export function createMailer(env: Env): Mailer | null {
-  return env.RESEND_API_KEY && env.MAIL_FROM ? resendMailer(env.RESEND_API_KEY, env.MAIL_FROM) : null;
+  if (env.RESEND_API_KEY && env.MAIL_FROM) return resendMailer(env.RESEND_API_KEY, env.MAIL_FROM);
+  if (env.MAIL_LOG && env.NODE_ENV !== "production") return logMailer();
+  return null;
+}
+
+/** Local development: the email, reset link included, goes to the API's console. */
+function logMailer(): Mailer {
+  return {
+    async send(m) {
+      console.info(`\n--- email to ${m.to}: ${m.subject}\n${m.text}\n---\n`);
+    },
+  };
 }
 
 const escape = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);

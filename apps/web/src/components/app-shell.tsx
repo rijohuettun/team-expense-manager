@@ -3,16 +3,18 @@
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
-import { FolderKanban, LayoutDashboard, LogOut, Plus, ReceiptText, Tags, UserRound, Users } from "lucide-react";
+import { FileBarChart, FolderKanban, LayoutDashboard, LogOut, Plus, ReceiptText, Tags, UserRound, Users } from "lucide-react";
 import type { SessionUser } from "@tem/shared";
 import type { ReactNode } from "react";
 import { api } from "@/lib/api";
+import { useOnline } from "@/lib/pwa";
 import { cx } from "./ui";
 
 const main = [
   { href: "/", label: "Dashboard", icon: LayoutDashboard },
   { href: "/transactions", label: "Transactions", icon: ReceiptText },
   { href: "/projects", label: "Projects", icon: FolderKanban },
+  { href: "/reports", label: "Reports", icon: FileBarChart },
 ];
 const adminOnly = [
   { href: "/team", label: "Team & access", icon: Users },
@@ -27,6 +29,7 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
   const pathname = usePathname();
   const router = useRouter();
   const qc = useQueryClient();
+  const online = useOnline();
 
   async function signOut() {
     await api("/auth/logout", { method: "POST" }).catch(() => undefined);
@@ -75,6 +78,11 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
       </nav>
 
       <div className="flex min-w-0 flex-1 flex-col">
+        {!online && (
+          <div role="status" className="sticky top-0 z-10 bg-ink px-4 py-2 text-center text-xs font-medium text-white">
+            You&apos;re offline. You can look around, but loading and saving need a connection.
+          </div>
+        )}
         <main className="mx-auto w-full min-w-0 max-w-6xl flex-1 px-4 pt-5 pb-28 sm:px-6 lg:px-8 lg:pt-8 lg:pb-10">{children}</main>
       </div>
 
@@ -84,8 +92,8 @@ export function AppShell({ user, children }: { user: SessionUser; children: Reac
         <Link href="/transactions/new" aria-label="Add entry" className="-mt-6 grid size-14 place-items-center rounded-full bg-ink text-white shadow-lg">
           <Plus className="size-6" aria-hidden />
         </Link>
-        <BottomLink href="/projects" label="Projects" icon={FolderKanban} active={isActive(pathname, "/projects")} />
-        <BottomLink href="/account" label="Account" icon={UserRound} active={isActive(pathname, "/account") || isActive(pathname, "/team") || isActive(pathname, "/categories")} />
+        <BottomLink href="/reports" label="Reports" icon={FileBarChart} active={isActive(pathname, "/reports")} />
+        <BottomLink href="/account" label="Account" icon={UserRound} active={["/account", "/projects", "/team", "/categories"].some((h) => isActive(pathname, h))} />
       </nav>
     </div>
   );

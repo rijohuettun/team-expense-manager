@@ -8,6 +8,7 @@ import { ApiRequestError, api } from "@/lib/api";
 import { todayISO } from "@/lib/dates";
 import { useCategories, useProjects } from "@/lib/hooks";
 import { Alert, Badge, Button, Field, Input, Segmented, Select } from "./ui";
+import { attachmentLabel, PendingAttachments, uploadFile, type PendingFile } from "./attachments";
 
 /** New entry (debit or credit) or edit of an existing one. */
 export function EntryForm({ existing, defaultProjectId }: { existing?: TransactionDTO; defaultProjectId?: string }) {
@@ -24,21 +25,37 @@ export function EntryForm({ existing, defaultProjectId }: { existing?: Transacti
   const [receivedFrom, setReceivedFrom] = useState(existing?.receivedFrom ?? "");
   const [description, setDescription] = useState(existing?.description ?? "");
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({});
+  const [files, setFiles] = useState<PendingFile[]>([]);
+  const [progress, setProgress] = useState("");
 
   const project = useMemo(() => projects.data?.find((p) => p.id === projectId), [projects.data, projectId]);
   const activeProjects = projects.data ?? [];
 
   const save = useMutation({
-    mutationFn: (body: Record<string, unknown>) =>
-      existing
-        ? api<{ transaction: TransactionDTO }>(`/transactions/${existing.id}`, { method: "PATCH", body })
-        : api<{ transaction: TransactionDTO }>("/transactions", { method: "POST", body }),
-    onSuccess: ({ transaction }) => {
+    mutationFn: async (body: Record<string, unknown>) => {
+      const { transaction } = existing
+        ? await api<{ transaction: TransactionDTO }>(`/transactions/${existing.id}`, { method: "PATCH", body })
+        : await api<{ transaction: TransactionDTO }>("/transactions", { method: "POST", body });
+      // The entry is saved first; files follow. A failed upload leaves the entry in place.
+      let failed = 0;
+      for (const [i, f] of files.entries()) {
+        setProgress(`Uploading ${i + 1} of ${files.length}…`);
+        try {
+          await uploadFile(transaction.id, f);
+        } catch {
+          failed++;
+        }
+      }
+      setProgress("");
+      return { transaction, failed };
+    },
+    onSuccess: ({ transaction, failed }) => {
       qc.invalidateQueries({ queryKey: ["transactions"] });
       qc.invalidateQueries({ queryKey: ["dashboard"] });
       qc.invalidateQueries({ queryKey: ["projects"] });
-      qc.setQueryData(["transaction", transaction.id], transaction);
-      router.push(`/transactions?project=${transaction.project.id}`);
+      if (files.length) qc.invalidateQueries({ queryKey: ["transaction", transaction.id] });
+      else qc.setQueryData(["transaction", transaction.id], transaction);
+      router.push(failed ? `/transactions/${transaction.id}?upload=failed` : `/transactions?project=${transaction.project.id}`);
     },
     onError: (err) => {
       if (err instanceof ApiRequestError && err.issues) {
@@ -134,8 +151,10 @@ export function EntryForm({ existing, defaultProjectId }: { existing?: Transacti
         )}
       </Field>
 
+      {!existing && <PendingAttachments files={files} onChange={setFiles} label={attachmentLabel(type)} />}
+
       <div className="flex gap-3 pt-1">
-        <Button type="submit" loading={save.isPending} className="min-h-12 flex-1 text-base">{existing ? "Save changes" : "Save entry"}</Button>
+        <Button type="submit" loading={save.isPending} className="min-h-12 flex-1 text-base">{progress || (existing ? "Save changes" : "Save entry")}</Button>
         <Button type="button" variant="secondary" className="min-h-12" onClick={() => router.back()}>Cancel</Button>
       </div>
     </form>

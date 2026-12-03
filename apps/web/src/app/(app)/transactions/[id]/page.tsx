@@ -1,7 +1,7 @@
 "use client";
 
 import { useParams, useRouter } from "next/navigation";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type { TransactionDTO } from "@tem/shared";
 import { api } from "@/lib/api";
@@ -10,12 +10,15 @@ import { keys } from "@/lib/hooks";
 import { Alert, Button, Card, Empty, Modal, PageHeader, Spinner } from "@/components/ui";
 import { EntryForm } from "@/components/entry-form";
 import { Money } from "@/components/money";
+import { attachmentLabel, EntryAttachments } from "@/components/attachments";
 
 export default function EntryPage() {
   const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const qc = useQueryClient();
   const [confirmDelete, setConfirmDelete] = useState(false);
+  const [uploadFailed, setUploadFailed] = useState(false);
+  useEffect(() => setUploadFailed(new URLSearchParams(window.location.search).get("upload") === "failed"), []);
   const entry = useQuery({
     queryKey: keys.transaction(id),
     queryFn: () => api<{ transaction: TransactionDTO }>(`/transactions/${id}`).then((r) => r.transaction),
@@ -41,6 +44,7 @@ export default function EntryPage() {
         subtitle={`Recorded by ${t.user.name} · ${dateLabel(t.entryDate)}`}
         actions={t.canEdit && <Button variant="secondary" onClick={() => setConfirmDelete(true)}>Delete</Button>}
       />
+      {uploadFailed && <Alert>The entry was saved, but some files didn't upload. Add them again below.</Alert>}
       <Card className="p-5 sm:p-6">
         {t.canEdit ? (
           <EntryForm existing={t} />
@@ -55,6 +59,20 @@ export default function EntryPage() {
             <Row k="Logged by" v={t.user.name} />
           </dl>
         )}
+        <div className={t.canEdit || (t.attachments?.length ?? 0) > 0 ? "mt-5 border-t border-zinc-100 pt-5" : undefined}>
+          <EntryAttachments
+            entryId={t.id}
+            attachments={t.attachments ?? []}
+            canEdit={t.canEdit}
+            label={attachmentLabel(t.type)}
+            onChanged={() => {
+              setUploadFailed(false);
+              qc.invalidateQueries({ queryKey: keys.transaction(id) });
+              qc.invalidateQueries({ queryKey: ["transactions"] });
+              qc.invalidateQueries({ queryKey: ["dashboard"] });
+            }}
+          />
+        </div>
       </Card>
       {!t.canEdit && (
         <p className="text-center text-xs text-muted">
