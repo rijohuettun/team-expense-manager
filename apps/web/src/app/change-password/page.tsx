@@ -8,6 +8,7 @@ import type { SessionUser } from "@tem/shared";
 import { api, errorMessage } from "@/lib/api";
 import { keys, useMe } from "@/lib/hooks";
 import { Alert, Button, Field, Input, Spinner } from "@/components/ui";
+import { AppMark, AuthScreen } from "@/components/auth-screen";
 
 export default function ChangePasswordPage() {
   const router = useRouter();
@@ -43,7 +44,7 @@ export default function ChangePasswordPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-6 py-12">
+    <AuthScreen>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">{forced ? "Set your own password" : "Change password"}</h1>
         <p className="text-sm text-muted">
@@ -64,8 +65,8 @@ export default function ChangePasswordPage() {
           {(id) => <Input id={id} name="confirm" type="password" autoComplete="new-password" minLength={8} required />}
         </Field>
         <Button type="submit" loading={busy} className="mt-1 min-h-12 text-base">Save password</Button>
-        {!forced && <Link href="/account" className="text-center text-sm underline">Cancel</Link>}
+        {!forced && <Link href="/account" className="flex min-h-11 items-center justify-center text-sm text-brand underline">Cancel</Link>}
       </form>
-    </main>
+    </AuthScreen>
   );
 }

@@ -1,18 +1,45 @@
 @import "tailwindcss";
 
+/*
+ * Colour theme: blueprint and site safety.
+ * - brand (blueprint blue): structure, primary buttons, links, selected states, the "spent" series
+ * - navy (site-office): desktop sidebar and the sign-in screens
+ * - accent (hi-vis amber): kept for the app mark, "Add entry" and the current-page marker only
+ * - credit (green): money received; danger (red): errors and deleting, nothing else
+ * Swap these values for the client's brand colours; components only use the names.
+ */
 @theme {
   --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
-  --color-ink: #18181b;
-  --color-muted: #52525b;
-  --color-line: #d4d4d8;
-  --color-soft: #f4f4f5;
-  --color-credit: #166534;
-  --color-credit-soft: #dcfce7;
-  --color-danger: #b91c1c;
-  --color-danger-soft: #fee2e2;
+  --color-ink: #1c2733;
+  --color-muted: #55606e;
+  --color-line: #d3d9e0;
+  --color-soft: #eef1f4;
+  --color-brand: #2b5c93;
+  --color-brand-dark: #1f4874;
+  --color-brand-soft: #e2ebf6;
+  --color-navy: #15304f;
+  --color-accent: #f5b301;
+  --color-accent-dark: #e0a200;
+  --color-accent-edge: #b98700;
+  --color-credit: #1e7a46;
+  --color-credit-soft: #ddf1e5;
+  --color-danger: #b3261e;
+  --color-danger-soft: #fce4e2;
 }
 
 html { -webkit-text-size-adjust: 100%; }
 body { @apply bg-soft text-ink antialiased; }
 .num { font-variant-numeric: tabular-nums; }
-:focus-visible { outline: 2px solid #18181b; outline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--color-brand); outline-offset: 2px; }
+
+/* Blueprint paper behind the sign-in screens: a fine 24px grid inside a 96px grid. */
+.blueprint {
+  background-color: var(--color-navy);
+  background-image:
+    linear-gradient(rgb(255 255 255 / 0.07) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.07) 1px, transparent 1px),
+    linear-gradient(rgb(255 255 255 / 0.03) 1px, transparent 1px),
+    linear-gradient(90deg, rgb(255 255 255 / 0.03) 1px, transparent 1px);
+  background-size: 96px 96px, 96px 96px, 24px 24px, 24px 24px;
+  background-position: -1px -1px;
+}

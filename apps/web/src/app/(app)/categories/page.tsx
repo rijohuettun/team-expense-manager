@@ -40,7 +40,7 @@ export default function CategoriesPage() {
       </Card>
       {update.error && !renaming && <Alert>{update.error.message}</Alert>}
       {!categories.data ? <Spinner /> : (
-        <Card className="divide-y divide-zinc-100">
+        <Card className="divide-y divide-line/60">
           {categories.data.map((c) => (
             <div key={c.id} className="flex items-center gap-3 px-4 py-3">
               <span className={c.isHidden ? "flex-1 text-muted" : "flex-1"}>{c.name}</span>

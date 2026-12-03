@@ -51,7 +51,7 @@ export default function ProjectsPage() {
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <h2 className="text-base font-bold">{p.name}</h2>
-                  <Badge tone={p.status === "active" ? "neutral" : "muted"}>{p.status}</Badge>
+                  <Badge tone={p.status === "active" ? "active" : "muted"}>{p.status}</Badge>
                 </div>
                 <p className="text-xs text-muted">
                   {[p.clientName && `Client: ${p.clientName}`, p.siteAddress, `Since ${dateLabel(p.startDate)}`, p.closedAt && `Closed ${dateLabel(p.closedAt.slice(0, 10))}`].filter(Boolean).join(" · ")}
@@ -72,7 +72,7 @@ export default function ProjectsPage() {
                     ) : (
                       <>
                         <Button size="sm" variant="secondary" onClick={() => action.mutate({ id: p.id, verb: "reopen" })}>Reopen</Button>
-                        <Button size="sm" variant="secondary" className="border-ink" onClick={() => setDialog({ kind: "delete", project: p })}>Delete…</Button>
+                        <Button size="sm" variant="secondary" className="border-danger/40 text-danger hover:bg-danger-soft" onClick={() => setDialog({ kind: "delete", project: p })}>Delete…</Button>
                       </>
                     )}
                   </>
@@ -88,7 +88,7 @@ export default function ProjectsPage() {
         <Card className="flex flex-col gap-2 p-5">
           <h2 className="text-[15px] font-semibold">Recently deleted</h2>
           {deleted.data!.map((p) => (
-            <div key={p.id} className="flex flex-wrap items-center gap-3 border-t border-zinc-100 py-3 first:border-0">
+            <div key={p.id} className="flex flex-wrap items-center gap-3 border-t border-line/60 py-3 first:border-0">
               <div className="min-w-0 flex-1">
                 <p className="text-sm font-semibold">{p.name}</p>
                 <p className="text-xs text-muted">{p.entryCount} entries · deleted {dateLabel(p.deletedAt.slice(0, 10))} · erased for good on {dateLabel(p.purgeAt.slice(0, 10))}</p>

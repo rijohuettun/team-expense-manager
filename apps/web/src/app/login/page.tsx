@@ -8,6 +8,7 @@ import type { SessionUser } from "@tem/shared";
 import { api, errorMessage } from "@/lib/api";
 import { keys, useAuthOptions, useMe } from "@/lib/hooks";
 import { Alert, Button, Field, Input } from "@/components/ui";
+import { AppMark, AuthScreen } from "@/components/auth-screen";
 
 export default function LoginPage() {
   const router = useRouter();
@@ -40,9 +41,9 @@ export default function LoginPage() {
   }
 
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-8 px-6 py-12">
+    <AuthScreen>
       <div className="flex flex-col items-center gap-3 text-center">
-        <div className="grid size-14 place-items-center rounded-2xl bg-ink text-lg font-bold text-white">TE</div>
+        <AppMark />
         <h1 className="text-2xl font-bold">Team Expenses</h1>
         <p className="text-sm text-muted">Sign in to log site expenses and client payments</p>
       </div>
@@ -52,11 +53,11 @@ export default function LoginPage() {
         <Field label="Password">{(id) => <Input id={id} name="password" type="password" autoComplete="current-password" required />}</Field>
         <Button type="submit" loading={busy} className="mt-1 min-h-12 text-base">Sign in</Button>
         {options.data?.passwordResetByEmail ? (
-          <Link href="/forgot-password" className="flex min-h-11 items-center justify-center text-sm underline">Forgot password?</Link>
+          <Link href="/forgot-password" className="flex min-h-11 items-center justify-center text-sm text-brand underline">Forgot password?</Link>
         ) : (
           <p className="text-center text-sm text-muted">Forgot your password? Ask your admin to reset it.</p>
         )}
       </form>
-    </main>
+    </AuthScreen>
   );
 }

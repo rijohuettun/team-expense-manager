@@ -183,7 +183,7 @@ function Reports() {
         </Step>
 
         {error && <Alert>{error}</Alert>}
-        <div className="flex flex-col gap-2 border-t border-zinc-100 pt-5">
+        <div className="flex flex-col gap-2 border-t border-line/60 pt-5">
           <p className="text-sm text-muted">{summary}</p>
           <Button onClick={download} loading={busy} disabled={!checked.success} className="min-h-12 text-base">
             {!busy && <Download className="size-4" aria-hidden />} Download {format === "xlsx" ? "Excel" : "PDF"}
@@ -198,7 +198,7 @@ function Step({ n, title, children }: { n: number; title: string; children: Reac
   return (
     <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className="pb-2 text-sm font-semibold">
-        <span className="mr-2 inline-grid size-6 place-items-center rounded-full bg-ink text-xs text-white" aria-hidden>{n}</span>
+        <span className="mr-2 inline-grid size-6 place-items-center rounded-full bg-brand text-xs text-white" aria-hidden>{n}</span>
         {title}
       </legend>
       {children}
@@ -215,7 +215,7 @@ function FormatOption({ icon: Icon, label, help, selected, onSelect }: { icon: t
       onClick={onSelect}
       className={cx(
         "flex min-h-16 items-start gap-3 rounded-xl border p-3 text-left transition-colors",
-        selected ? "border-ink bg-soft ring-1 ring-ink" : "border-line hover:bg-soft",
+        selected ? "border-brand bg-brand-soft ring-1 ring-brand" : "border-line hover:bg-brand-soft",
       )}
     >
       <Icon className="mt-0.5 size-5 shrink-0" aria-hidden />

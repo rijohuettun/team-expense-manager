@@ -5,6 +5,7 @@ import { useState, type FormEvent } from "react";
 import { api, errorMessage } from "@/lib/api";
 import { useAuthOptions } from "@/lib/hooks";
 import { Alert, Button, Field, Input, Spinner } from "@/components/ui";
+import { AppMark, AuthScreen } from "@/components/auth-screen";
 
 export default function ForgotPasswordPage() {
   const options = useAuthOptions();
@@ -29,7 +30,7 @@ export default function ForgotPasswordPage() {
 
   if (options.isPending) return <Spinner />;
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-6 py-12">
+    <AuthScreen>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">Forgot password</h1>
         <p className="text-sm text-muted">
@@ -52,7 +53,7 @@ export default function ForgotPasswordPage() {
             <Button type="submit" loading={busy} className="min-h-12 text-base">Send reset link</Button>
           </form>
         ))}
-      <Link href="/login" className="flex min-h-11 items-center justify-center text-sm underline">Back to sign in</Link>
-    </main>
+      <Link href="/login" className="flex min-h-11 items-center justify-center text-sm text-brand underline">Back to sign in</Link>
+    </AuthScreen>
   );
 }
