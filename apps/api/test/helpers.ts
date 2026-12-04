@@ -10,9 +10,10 @@ import { categories, users } from "../src/db/schema.js";
 import { loadEnv } from "../src/env.js";
 import { hashPassword } from "../src/lib/passwords.js";
 import type { Mailer } from "../src/lib/mailer.js";
+import type { BreachChecker } from "../src/lib/passwords.js";
 
 export const TEST_DB = process.env.TEST_DATABASE_URL ?? "postgres://postgres@127.0.0.1:5433/tem_test";
-export const ADMIN = { email: "admin@test.local", password: "admin-pass-123" };
+export const ADMIN = { email: "admin@test.local", password: "granite-otter-71" };
 
 export interface Ctx {
   app: FastifyInstance;
@@ -25,6 +26,8 @@ export interface Ctx {
 export interface SetupOptions {
   env?: Record<string, string>;
   mailer?: Mailer | null;
+  /** Defaults to none, so tests never call the real breach service. */
+  breachChecker?: BreachChecker | null;
 }
 
 /** Fresh schema, migrations, an admin (no forced password change) and the default categories. */
@@ -50,13 +53,13 @@ export async function setup(opts: SetupOptions = {}): Promise<Ctx> {
     STORAGE_DIR: storageDir,
     ...opts.env,
   });
-  const app = await buildApp({ db, env, mailer: opts.mailer ?? null });
+  const app = await buildApp({ db, env, mailer: opts.mailer ?? null, breachChecker: opts.breachChecker ?? null });
   await app.ready();
   return { app, db, storageDir, close: async () => { await app.close(); await pool.end(); } };
 }
 
-export async function login(app: FastifyInstance, email: string, password: string): Promise<string> {
-  const res = await app.inject({ method: "POST", url: "/auth/login", payload: { email, password } });
+export async function login(app: FastifyInstance, email: string, password: string, remoteAddress?: string): Promise<string> {
+  const res = await app.inject({ method: "POST", url: "/auth/login", payload: { email, password }, remoteAddress });
   if (res.statusCode !== 200) throw new Error(`login failed ${res.statusCode} ${res.body}`);
   const cookie = res.cookies.find((c) => c.name === "tem_session");
   return `tem_session=${cookie!.value}`;
@@ -70,6 +73,7 @@ export function client(app: FastifyInstance, cookie: string) {
     return { status: res.statusCode, body: json && res.body ? res.json() : null, res };
   };
   return {
+    cookie,
     get: (url: string) => call("GET", url),
     post: (url: string, payload?: unknown) => call("POST", url, payload ?? {}),
     patch: (url: string, payload: unknown) => call("PATCH", url, payload),

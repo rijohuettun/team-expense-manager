@@ -57,7 +57,7 @@ function Dashboard() {
                 </Select>
               )}
             </Field>
-            <Link href={newEntryHref} className="hidden min-h-11 items-center rounded-lg bg-ink px-4 text-sm font-semibold text-white hover:bg-zinc-700 lg:inline-flex">+ Add entry</Link>
+            <Link href={newEntryHref} className="hidden min-h-11 items-center rounded-lg border border-accent-edge bg-accent px-4 text-sm font-semibold text-ink hover:bg-accent-dark lg:inline-flex">+ Add entry</Link>
           </>
         }
       />
@@ -89,14 +89,14 @@ function Dashboard() {
             <Card className="flex min-w-0 flex-col gap-3 p-5">
               <div className="flex items-center gap-3">
                 <h2 className="flex-1 text-[15px] font-semibold">Received vs spent</h2>
-                <Legend swatch="bg-ink" label="Received" />
-                <Legend swatch="bg-zinc-300" label="Spent" />
+                <Legend swatch="bg-credit" label="Received" />
+                <Legend swatch="bg-brand" label="Spent" />
               </div>
               <div className="flex h-36 items-end gap-2 border-b border-line" role="img" aria-label="Received and spent for the last six months">
                 {d.byMonth.map((m) => (
                   <div key={m.month} className="flex h-full flex-1 items-end gap-0.5" title={`${monthLabel(m.month)}: received ₹${formatPaise(m.receivedPaise)}, spent ₹${formatPaise(m.spentPaise)}`}>
-                    <div className="flex-1 rounded-t bg-ink" style={{ height: `${(m.receivedPaise / maxMonth) * 100}%` }} />
-                    <div className="flex-1 rounded-t bg-zinc-300" style={{ height: `${(m.spentPaise / maxMonth) * 100}%` }} />
+                    <div className="flex-1 rounded-t bg-credit" style={{ height: `${(m.receivedPaise / maxMonth) * 100}%` }} />
+                    <div className="flex-1 rounded-t bg-brand" style={{ height: `${(m.spentPaise / maxMonth) * 100}%` }} />
                   </div>
                 ))}
               </div>
@@ -110,7 +110,7 @@ function Dashboard() {
             <Card className="flex min-w-0 flex-col gap-2 p-5 lg:col-span-3">
               <div className="flex items-center gap-3">
                 <h2 className="flex-1 text-[15px] font-semibold">Projects at a glance · to date</h2>
-                <Link href="/projects" className="text-sm underline">All projects</Link>
+                <Link href="/projects" className="text-sm text-brand underline">All projects</Link>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full min-w-[480px] text-sm">
@@ -125,9 +125,9 @@ function Dashboard() {
                   </thead>
                   <tbody>
                     {(projects.data ?? []).map((p) => (
-                      <tr key={p.id} className="border-b border-zinc-100 last:border-0">
+                      <tr key={p.id} className="border-b border-line/60 last:border-0">
                         <td className="py-2.5 font-semibold"><button className="text-left hover:underline" onClick={() => set({ project: p.id })}>{p.name}</button></td>
-                        <td className="py-2.5"><Badge tone={p.status === "active" ? "neutral" : "muted"}>{p.status}</Badge></td>
+                        <td className="py-2.5"><Badge tone={p.status === "active" ? "active" : "muted"}>{p.status}</Badge></td>
                         <td className="py-2.5 text-right"><Money paise={p.receivedPaise} /></td>
                         <td className="py-2.5 text-right"><Money paise={p.spentPaise} /></td>
                         <td className="py-2.5 text-right font-semibold"><Money paise={p.netPaise} /></td>
@@ -141,11 +141,11 @@ function Dashboard() {
             <Card className="flex min-w-0 flex-col p-5 lg:col-span-2">
               <div className="flex items-center gap-3 pb-2">
                 <h2 className="flex-1 text-[15px] font-semibold">Recent entries</h2>
-                <Link href={projectId ? `/transactions?project=${projectId}` : "/transactions"} className="text-sm underline">View all</Link>
+                <Link href={projectId ? `/transactions?project=${projectId}` : "/transactions"} className="text-sm text-brand underline">View all</Link>
               </div>
               {d.recent.length === 0 ? <Empty title="Nothing recorded in this period" /> : d.recent.map((t) => (
-                <Link key={t.id} href={`/transactions/${t.id}`} className="flex items-center gap-3 border-b border-zinc-100 py-2.5 last:border-0 hover:bg-soft">
-                  <Badge tone={t.type === "credit" ? "credit" : "neutral"}>{t.type}</Badge>
+                <Link key={t.id} href={`/transactions/${t.id}`} className="flex items-center gap-3 border-b border-line/60 py-2.5 last:border-0 hover:bg-soft">
+                  <Badge tone={t.type === "credit" ? "credit" : "debit"}>{t.type}</Badge>
                   <div className="min-w-0 flex-1">
                     <p className="truncate text-sm font-semibold">{t.description || (t.type === "credit" ? "Client payment" : t.category?.name)}</p>
                     <p className="flex items-center gap-1.5 text-xs text-muted">
@@ -166,7 +166,7 @@ function Dashboard() {
 
 function Kpi({ label, value, note, strong }: { label: string; value: React.ReactNode; note: string; strong?: boolean }) {
   return (
-    <Card className={cx("flex min-w-0 flex-col gap-1 p-4 lg:p-5", strong && "border-2 border-ink")}>
+    <Card className={cx("flex min-w-0 flex-col gap-1 p-4 lg:p-5", strong && "border-2 border-brand")}>
       <span className="text-xs text-muted">{label}</span>
       <span className="text-xl font-bold lg:text-2xl">{value}</span>
       <span className="text-xs text-muted">{note}</span>
@@ -178,7 +178,7 @@ function Bar({ label, value, pct }: { label: string; value: string; pct: number 
   return (
     <div className="flex flex-col gap-1">
       <div className="flex justify-between gap-2 text-xs"><span className="truncate">{label}</span><span className="num">{value}</span></div>
-      <div className="h-2.5 rounded-full bg-soft"><div className="h-2.5 rounded-full bg-zinc-600" style={{ width: `${Math.max(pct, 2)}%` }} /></div>
+      <div className="h-2.5 rounded-full bg-soft"><div className="h-2.5 rounded-full bg-brand" style={{ width: `${Math.max(pct, 2)}%` }} /></div>
     </div>
   );
 }

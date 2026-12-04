@@ -11,10 +11,10 @@ export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Bool
 
 type Variant = "primary" | "secondary" | "ghost" | "danger";
 const variants: Record<Variant, string> = {
-  primary: "bg-ink text-white hover:bg-zinc-700 disabled:bg-zinc-400",
-  secondary: "bg-white text-ink border border-line hover:bg-soft disabled:text-zinc-400",
-  ghost: "text-ink hover:bg-soft underline-offset-2",
-  danger: "bg-danger text-white hover:bg-red-800 disabled:bg-red-300",
+  primary: "bg-brand text-white hover:bg-brand-dark disabled:bg-brand/45",
+  secondary: "bg-white text-ink border border-line hover:bg-brand-soft disabled:text-muted/60",
+  ghost: "text-brand hover:bg-brand-soft underline-offset-2",
+  danger: "bg-danger text-white hover:bg-danger/85 disabled:bg-danger/40",
 };
 
 export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; loading?: boolean; size?: "md" | "sm" }>(
@@ -38,7 +38,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonHTMLAttributes<HTMLBut
   },
 );
 
-const control = "w-full rounded-lg border border-line bg-white px-3 text-[15px] text-ink placeholder:text-zinc-400 focus:border-ink disabled:bg-soft disabled:text-muted";
+const control = "w-full rounded-lg border border-line bg-white px-3 text-[15px] text-ink placeholder:text-muted/60 focus:border-brand disabled:bg-soft disabled:text-muted";
 
 export const Input = forwardRef<HTMLInputElement, InputHTMLAttributes<HTMLInputElement>>(function Input({ className, ...rest }, ref) {
   return <input ref={ref} className={cx(control, "min-h-11", className)} {...rest} />;
@@ -68,18 +68,20 @@ export function Card({ className, children }: { className?: string; children: Re
   return <section className={cx("rounded-xl border border-line bg-white", className)}>{children}</section>;
 }
 
-export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "dark" | "credit" | "muted"; children: ReactNode }) {
+export function Badge({ tone = "neutral", children }: { tone?: "neutral" | "dark" | "credit" | "debit" | "active" | "muted"; children: ReactNode }) {
   const tones = {
-    neutral: "border border-zinc-400 text-ink",
-    dark: "bg-ink text-white",
+    neutral: "border border-line text-ink",
+    dark: "bg-navy text-white",
     credit: "bg-credit-soft text-credit",
-    muted: "bg-zinc-200 text-muted",
+    debit: "bg-brand-soft text-brand",
+    active: "border border-brand/40 text-brand",
+    muted: "bg-soft text-muted border border-line",
   };
   return <span className={cx("inline-flex items-center rounded-md px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide", tones[tone])}>{children}</span>;
 }
 
 export function Alert({ tone = "error", children }: { tone?: "error" | "info" | "success"; children: ReactNode }) {
-  const tones = { error: "bg-danger-soft text-danger", info: "bg-soft text-ink", success: "bg-credit-soft text-credit" };
+  const tones = { error: "bg-danger-soft text-danger", info: "bg-brand-soft text-ink", success: "bg-credit-soft text-credit" };
   return <div role={tone === "error" ? "alert" : "status"} className={cx("rounded-lg px-3 py-2 text-sm", tones[tone])}>{children}</div>;
 }
 
@@ -125,7 +127,7 @@ export function Segmented<T extends string>({ value, onChange, options, label }:
           onClick={() => onChange(o.value)}
           className={cx(
             "min-h-11 flex-1 rounded-lg px-3 text-sm transition-colors",
-            value === o.value ? "bg-white font-semibold text-ink shadow-sm" : "text-muted hover:text-ink",
+            value === o.value ? "bg-white font-semibold text-brand shadow-sm ring-1 ring-brand/25" : "text-muted hover:text-ink",
           )}
         >
           {o.label}

@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { useMe } from "@/lib/hooks";
 import { useInstall } from "@/lib/pwa";
 import { Badge, Button, Card, PageHeader } from "@/components/ui";
+import { SignedInDevices } from "@/components/devices";
 
 export default function AccountPage() {
   const me = useMe();
@@ -35,7 +36,7 @@ export default function AccountPage() {
         </div>
         <Badge tone={user.role === "admin" ? "dark" : "neutral"}>{user.role}</Badge>
       </Card>
-      <Card className="divide-y divide-zinc-100">
+      <Card className="divide-y divide-line/60">
         {links.map((l) => (
           <Link key={l.href} href={l.href} className="flex min-h-12 items-center px-5 text-sm hover:bg-soft">
             <span className="flex-1">{l.label}</span>
@@ -43,6 +44,7 @@ export default function AccountPage() {
           </Link>
         ))}
       </Card>
+      <SignedInDevices />
       <Card className="flex flex-col gap-3 p-5 text-sm text-muted">
         <div>
           <p className="font-semibold text-ink">Install the app</p>

@@ -4,13 +4,13 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { UserDTO } from "@tem/shared";
 import { api } from "@/lib/api";
-import { keys, useMe, useUsers } from "@/lib/hooks";
+import { keys, useAdminOnly, useUsers } from "@/lib/hooks";
 import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Spinner } from "@/components/ui";
 
-type Dialog = { kind: "add" } | { kind: "edit"; user: UserDTO } | { kind: "password"; name: string; password: string } | null;
+type Dialog = { kind: "add" } | { kind: "edit"; user: UserDTO } | { kind: "password"; name: string; password: string } | { kind: "signedOut"; name: string } | null;
 
 export default function TeamPage() {
-  const me = useMe();
+  const isAdmin = useAdminOnly();
   const users = useUsers();
   const qc = useQueryClient();
   const [dialog, setDialog] = useState<Dialog>(null);
@@ -23,9 +23,12 @@ export default function TeamPage() {
     mutationFn: (u: UserDTO) => api<{ tempPassword: string }>(`/users/${u.id}/reset-password`, { method: "POST", body: {} }).then((r) => ({ name: u.name, password: r.tempPassword })),
     onSuccess: (r) => setDialog({ kind: "password", ...r }),
   });
+  const signOut = useMutation({
+    mutationFn: (u: UserDTO) => api(`/users/${u.id}/sign-out`, { method: "POST", body: {} }).then(() => u.name),
+    onSuccess: (name) => setDialog({ kind: "signedOut", name }),
+  });
 
-  if (me.data?.role !== "admin") return <Alert tone="info">Only the admin can manage the team.</Alert>;
-  if (!users.data) return <Spinner />;
+  if (!isAdmin || !users.data) return <Spinner />;
   const { items, seatLimit, seatsUsed } = users.data;
   const full = seatsUsed >= seatLimit;
 
@@ -36,8 +39,8 @@ export default function TeamPage() {
         subtitle={`${seatsUsed} of ${seatLimit} accounts in use`}
         actions={<Button disabled={full} title={full ? "All accounts in your package are in use" : undefined} onClick={() => setDialog({ kind: "add" })}>+ Add member</Button>}
       />
-      {(toggle.error || reset.error) && <Alert>{(toggle.error ?? reset.error)!.message}</Alert>}
-      <Card className="divide-y divide-zinc-100">
+      {(toggle.error || reset.error || signOut.error) && <Alert>{(toggle.error ?? reset.error ?? signOut.error)!.message}</Alert>}
+      <Card className="divide-y divide-line/60">
         {items.map((u) => (
           <div key={u.id} className="flex flex-wrap items-center gap-3 p-4">
             <div className="min-w-0 flex-1">
@@ -53,6 +56,7 @@ export default function TeamPage() {
               {u.role !== "admin" && (
                 <>
                   <Button size="sm" variant="secondary" loading={reset.isPending && reset.variables?.id === u.id} onClick={() => reset.mutate(u)}>Reset password</Button>
+                  <Button size="sm" variant="secondary" loading={signOut.isPending && signOut.variables?.id === u.id} onClick={() => signOut.mutate(u)} title="Ends every sign-in this person has, for a lost phone or a password that may have leaked">Sign out everywhere</Button>
                   <Button size="sm" variant="secondary" loading={toggle.isPending && toggle.variables?.id === u.id} onClick={() => toggle.mutate(u)}>{u.isActive ? "Switch off" : "Switch on"}</Button>
                 </>
               )}
@@ -72,6 +76,15 @@ export default function TeamPage() {
         <Modal open onClose={() => setDialog(null)} title={`Temporary password for ${dialog.name}`}>
           <p className="text-sm text-muted">Share it privately. They'll be asked to choose their own password when they sign in. It won't be shown again.</p>
           <p className="num rounded-lg bg-soft px-4 py-3 text-center text-lg font-bold tracking-wide select-all">{dialog.password}</p>
+          <div className="flex justify-end"><Button onClick={() => setDialog(null)}>Done</Button></div>
+        </Modal>
+      )}
+      {dialog?.kind === "signedOut" && (
+        <Modal open onClose={() => setDialog(null)} title={`${dialog.name} is signed out everywhere`}>
+          <p className="text-sm text-muted">
+            Every phone and browser they were signed in on now asks for the password again. If you think
+            someone else knows their password, use Reset password as well.
+          </p>
           <div className="flex justify-end"><Button onClick={() => setDialog(null)}>Done</Button></div>
         </Modal>
       )}

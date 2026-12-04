@@ -48,10 +48,10 @@ describe("team and seats", () => {
 
     const fresh = client(ctx.app, await login(ctx.app, "m1@test.local", temp));
     expect((await fresh.get("/projects")).body.error).toBe("password_change_required");
-    const changed = await fresh.post("/auth/change-password", { currentPassword: temp, newPassword: "member-pass-1" });
+    const changed = await fresh.post("/auth/change-password", { currentPassword: temp, newPassword: "maple-harbor-23" });
     expect(changed.status).toBe(200);
     // Changing the password bumps the token version, so log in again with the new one.
-    member = client(ctx.app, await login(ctx.app, "m1@test.local", "member-pass-1"));
+    member = client(ctx.app, await login(ctx.app, "m1@test.local", "maple-harbor-23"));
     expect((await member.get("/projects")).status).toBe(200);
   });
 
@@ -120,8 +120,8 @@ describe("projects and entries", () => {
     const m2 = users.find((u) => u.email === "m2@test.local")!;
     const reset = await admin.post(`/users/${m2.id}/reset-password`);
     const m2Login = client(ctx.app, await login(ctx.app, "m2@test.local", reset.body.tempPassword));
-    await m2Login.post("/auth/change-password", { currentPassword: reset.body.tempPassword, newPassword: "member-pass-2" });
-    other = client(ctx.app, await login(ctx.app, "m2@test.local", "member-pass-2"));
+    await m2Login.post("/auth/change-password", { currentPassword: reset.body.tempPassword, newPassword: "cobalt-meadow-64" });
+    other = client(ctx.app, await login(ctx.app, "m2@test.local", "cobalt-meadow-64"));
 
     expect((await other.patch(`/transactions/${entry.id}`, { amountPaise: 1 })).status).toBe(403);
     expect((await admin.patch(`/transactions/${entry.id}`, { description: "Pickup hire, materials to site" })).status).toBe(200);

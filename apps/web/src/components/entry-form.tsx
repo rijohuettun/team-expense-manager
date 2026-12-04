@@ -88,7 +88,7 @@ export function EntryForm({ existing, defaultProjectId }: { existing?: Transacti
 
       {existing ? (
         <div className="flex flex-wrap items-center gap-2 text-sm">
-          <Badge tone={existing.type === "credit" ? "credit" : "neutral"}>{existing.type === "credit" ? "Credit · from client" : "Debit · expense"}</Badge>
+          <Badge tone={existing.type === "credit" ? "credit" : "debit"}>{existing.type === "credit" ? "Credit · from client" : "Debit · expense"}</Badge>
           <span className="text-muted">on</span>
           <span className="font-semibold">{existing.project.name}</span>
         </div>

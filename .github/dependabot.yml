@@ -1,0 +1,21 @@
+# Weekly pull requests for dependency updates; security fixes come as soon as GitHub knows about them
+# (turn on "Dependabot alerts" and "Dependabot security updates" in Settings > Advanced Security).
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    open-pull-requests-limit: 5
+    groups:
+      minor-and-patch:
+        update-types: [minor, patch]
+    ignore:
+      # TypeScript 7 is the Go rewrite; stay on 6.x until the toolchain supports it.
+      - dependency-name: typescript
+        update-types: [version-update:semver-major]
+  - package-ecosystem: docker
+    directories: [/apps/api, /apps/web]
+    schedule: { interval: weekly, day: monday }
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }

@@ -59,8 +59,32 @@ export function resetEmail(opts: { name: string; link: string; company: string }
     html: `<div style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;color:#18181b;max-width:480px">
 <p>Hi ${escape(name)},</p>
 <p>Someone asked to reset the password for your ${escape(company)} account.</p>
-<p><a href="${escape(link)}" style="display:inline-block;background:#18181b;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">Choose a new password</a></p>
+<p><a href="${escape(link)}" style="display:inline-block;background:#2b5c93;color:#fff;padding:12px 20px;border-radius:8px;text-decoration:none;font-weight:600">Choose a new password</a></p>
 <p style="color:#52525b;font-size:13px">The link works once and expires in 30 minutes. If you didn't ask for this, ignore this email; your password stays the same.</p>
 </div>`,
   };
 }
+
+/** Sent when five wrong passwords lock an account: if it wasn't them, they should act. */
+export function lockoutEmail(opts: { name: string; company: string; appUrl?: string }): Omit<MailMessage, "to"> {
+  const { name, company, appUrl } = opts;
+  const where = appUrl ? ` at ${appUrl}` : "";
+  return {
+    subject: `Sign-in to ${company} paused after wrong passwords`,
+    text: [
+      `Hi ${name},`,
+      "",
+      `Someone entered the wrong password for your ${company} account five times, so sign-in is paused for 15 minutes.`,
+      "",
+      `If that was you, wait 15 minutes and try again, or use "Forgot password?"${where}.`,
+      "If it wasn't you, someone may be guessing your password: once you're signed in, change your password and choose \"Sign out other devices\" on your Account page, or ask your admin to reset it.",
+    ].join("\n"),
+    html: `<div style="font-family:system-ui,sans-serif;font-size:15px;line-height:1.5;color:#1c2733;max-width:480px">
+<p>Hi ${escape(name)},</p>
+<p>Someone entered the wrong password for your ${escape(company)} account five times, so sign-in is paused for 15 minutes.</p>
+<p>If that was you, wait 15 minutes and try again, or use "Forgot password?"${escape(where)}.</p>
+<p>If it wasn't you, someone may be guessing your password: once you're signed in, change your password and choose "Sign out other devices" on your Account page, or ask your admin to reset it.</p>
+</div>`,
+  };
+}
+

@@ -21,8 +21,8 @@ let adminId = admin?.id;
 if (!admin) {
   const email = process.env.ADMIN_EMAIL?.trim().toLowerCase();
   const password = process.env.ADMIN_PASSWORD;
-  if (!email || !password || password.length < 8) {
-    throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD (8+ characters) to create the admin");
+  if (!email || !password || password.length < 12 || /change[-_ ]?me/i.test(password)) {
+    throw new Error("Set ADMIN_EMAIL and ADMIN_PASSWORD (12+ characters, not the example value) to create the admin");
   }
   const [created] = await db
     .insert(users)
@@ -47,6 +47,8 @@ for (const name of DEFAULT_CATEGORIES) {
 console.log(`Categories ready: ${DEFAULT_CATEGORIES.join(", ")}`);
 
 if (process.env.SEED_DEMO === "true") {
+  // Demo members share a published password: never on a real install.
+  if (process.env.NODE_ENV === "production") throw new Error("SEED_DEMO is for development and reviews, not production");
   await seedDemo(adminId!);
 }
 

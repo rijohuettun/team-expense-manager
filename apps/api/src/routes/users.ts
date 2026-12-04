@@ -12,7 +12,7 @@ export async function userRoutes(app: FastifyInstance) {
   const { db, env } = app;
 
   /** Everyone gets names (for filters); only the admin gets emails and status details. */
-  app.get("/", { preHandler: app.authenticate }, async (req) => {
+  app.get("/", async (req) => {
     const rows = await db.select().from(users).orderBy(sql`${users.role} = 'member'`, asc(users.name));
     const isAdmin = req.authUser.role === "admin";
     const items: UserDTO[] = rows.map((u) => ({
@@ -64,9 +64,26 @@ export async function userRoutes(app: FastifyInstance) {
       })
       .where(eq(users.id, id))
       .returning();
+    if (input.isActive === false) await app.revokeSessions(id);
     return {
       user: { id: updated!.id, name: updated!.name, email: updated!.email, role: updated!.role, isActive: updated!.isActive },
     };
+  });
+
+  /** Lost phone or a password that may have leaked: end every sign-in this person has. */
+  app.post("/:id/sign-out", { preHandler: app.requireAdmin }, async (req) => {
+    const { id } = idParam.parse(req.params);
+    if (id === req.authUser.id) {
+      throw badRequest("use_account_page", "Use Sign out other devices on your Account page for your own account");
+    }
+    const [updated] = await db
+      .update(users)
+      .set({ tokenVersion: sql`${users.tokenVersion} + 1` })
+      .where(eq(users.id, id))
+      .returning({ id: users.id });
+    if (!updated) throw notFound("User");
+    await app.revokeSessions(id);
+    return { ok: true };
   });
 
   app.post("/:id/reset-password", { preHandler: app.requireAdmin }, async (req) => {
@@ -85,6 +102,7 @@ export async function userRoutes(app: FastifyInstance) {
       .where(eq(users.id, id))
       .returning({ id: users.id });
     if (!updated) throw notFound("User");
+    await app.revokeSessions(id);
     return { tempPassword };
   });
 }

@@ -42,7 +42,7 @@ const local = (url: string) => url.replace(/^\/api/, "");
 async function upload(api: ReturnType<typeof client>, entryId: string, body = PNG, contentType = "image/png", fileName = "receipt.png") {
   const target = await api.post(`/transactions/${entryId}/attachments/upload-url`, { contentType, sizeBytes: body.length, fileName });
   if (target.status !== 200) return { target, put: null, confirm: null };
-  const put = await ctx.app.inject({ method: "PUT", url: local(target.body.url), headers: target.body.headers, payload: body });
+  const put = await ctx.app.inject({ method: "PUT", url: local(target.body.url), headers: { ...target.body.headers, cookie: api.cookie }, payload: body });
   const confirm = await api.post(`/transactions/${entryId}/attachments`, { key: target.body.key, fileName });
   return { target, put, confirm };
 }
@@ -50,10 +50,10 @@ async function upload(api: ReturnType<typeof client>, entryId: string, body = PN
 beforeAll(async () => {
   ctx = await setup({ mailer: fakeMailer, env: { APP_URL: "https://expenses.example.in", COMPANY_NAME: "Acme Builders" } });
   admin = client(ctx.app, await login(ctx.app, ADMIN.email, ADMIN.password));
-  const m = await newMember("Ravi Kumar", "ravi@test.local", "ravi-pass-123");
+  const m = await newMember("Ravi Kumar", "ravi@test.local", "quartz-pebble-35");
   member = m.api;
   memberId = m.id;
-  other = (await newMember("Anu Thomas", "anu@test.local", "anu-pass-123")).api;
+  other = (await newMember("Anu Thomas", "anu@test.local", "copper-lantern-58")).api;
   const cats = (await admin.get("/categories")).body.items as { id: string; name: string }[];
   materials = cats.find((c) => c.name === "Materials")!.id;
   labour = cats.find((c) => c.name === "Labour & wages")!.id;
@@ -80,7 +80,9 @@ describe("receipt photos and payment proof", () => {
     expect(confirm!.status).toBe(201);
     expect(confirm!.body.attachment).toMatchObject({ fileName: "receipt.png", mimeType: "image/png", sizeBytes: PNG.length });
 
-    const view = await ctx.app.inject({ method: "GET", url: local(confirm!.body.attachment.url) });
+    const view = await ctx.app.inject({ method: "GET", url: local(confirm!.body.attachment.url), headers: { cookie: member.cookie } });
+    // Local file links also need a session: a link copied out of the app is no use on its own.
+    expect((await ctx.app.inject({ method: "GET", url: local(confirm!.body.attachment.url) })).statusCode).toBe(401);
     expect(view.statusCode).toBe(200);
     expect(view.headers["content-type"]).toBe("image/png");
     expect(view.headers["x-content-type-options"]).toBe("nosniff");
@@ -96,10 +98,10 @@ describe("receipt photos and payment proof", () => {
   it("rejects tampered or mismatched upload links", async () => {
     const target = await member.post(`/transactions/${entryId}/attachments/upload-url`, { contentType: "image/png", sizeBytes: PNG.length });
     const tampered = local(target.body.url).replace(/sig=[^&]+/, "sig=AAAA");
-    expect((await ctx.app.inject({ method: "PUT", url: tampered, headers: { "content-type": "image/png" }, payload: PNG })).statusCode).toBe(403);
+    expect((await ctx.app.inject({ method: "PUT", url: tampered, headers: { "content-type": "image/png", cookie: member.cookie }, payload: PNG })).statusCode).toBe(403);
     const otherKey = local(target.body.url).replace(/key=[^&]+/, `key=${encodeURIComponent(`entries/${entryId}/evil.png`)}`);
-    expect((await ctx.app.inject({ method: "PUT", url: otherKey, headers: { "content-type": "image/png" }, payload: PNG })).statusCode).toBe(403);
-    const wrongType = await ctx.app.inject({ method: "PUT", url: local(target.body.url), headers: { "content-type": "application/pdf" }, payload: PNG });
+    expect((await ctx.app.inject({ method: "PUT", url: otherKey, headers: { "content-type": "image/png", cookie: member.cookie }, payload: PNG })).statusCode).toBe(403);
+    const wrongType = await ctx.app.inject({ method: "PUT", url: local(target.body.url), headers: { "content-type": "application/pdf", cookie: member.cookie }, payload: PNG });
     expect(wrongType.statusCode).toBe(400);
   });
 
@@ -295,7 +297,7 @@ describe("forgot password by email", () => {
 
   it("emails a one-time link that sets a new password and signs out old sessions", async () => {
     sent.length = 0;
-    const oldSession = await login(ctx.app, "anu@test.local", "anu-pass-123");
+    const oldSession = await login(ctx.app, "anu@test.local", "copper-lantern-58");
     const res = await ctx.app.inject({ method: "POST", url: "/auth/forgot-password", payload: { email: "ANU@test.local" } });
     expect(res.statusCode).toBe(200);
     expect(sent).toHaveLength(1);
@@ -304,14 +306,14 @@ describe("forgot password by email", () => {
     expect(sent[0]!.text).toContain("https://expenses.example.in/reset-password?token=");
     const token = tokenFrom(sent[0]!);
 
-    const reset = await ctx.app.inject({ method: "POST", url: "/auth/reset-password", payload: { token, newPassword: "anu-new-pass-1" } });
+    const reset = await ctx.app.inject({ method: "POST", url: "/auth/reset-password", payload: { token, newPassword: "willow-kettle-42" } });
     expect(reset.statusCode).toBe(200);
     expect(reset.cookies.find((c) => c.name === "tem_session")).toBeTruthy();
     expect((await client(ctx.app, oldSession).get("/projects")).status).toBe(401);
-    await expect(login(ctx.app, "anu@test.local", "anu-pass-123")).rejects.toThrow();
-    await login(ctx.app, "anu@test.local", "anu-new-pass-1");
+    await expect(login(ctx.app, "anu@test.local", "copper-lantern-58")).rejects.toThrow();
+    await login(ctx.app, "anu@test.local", "willow-kettle-42");
 
-    const again = await ctx.app.inject({ method: "POST", url: "/auth/reset-password", payload: { token, newPassword: "something-else" } });
+    const again = await ctx.app.inject({ method: "POST", url: "/auth/reset-password", payload: { token, newPassword: "onyx-glacier-17" } });
     expect(again.statusCode).toBe(400);
     expect(again.json().error).toBe("invalid_reset_link");
   });
@@ -321,7 +323,7 @@ describe("forgot password by email", () => {
     await ctx.app.inject({ method: "POST", url: "/auth/forgot-password", payload: { email: "ravi@test.local" } });
     const token = tokenFrom(sent[0]!);
     await ctx.db.update(passwordResets).set({ expiresAt: new Date(Date.now() - 1000) }).where(eq(passwordResets.userId, memberId));
-    const res = await ctx.app.inject({ method: "POST", url: "/auth/reset-password", payload: { token, newPassword: "ravi-new-pass-1" } });
+    const res = await ctx.app.inject({ method: "POST", url: "/auth/reset-password", payload: { token, newPassword: "saffron-ridge-90" } });
     expect(res.statusCode).toBe(400);
   });
 

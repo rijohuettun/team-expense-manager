@@ -19,7 +19,7 @@ const DAY = 24 * 60 * 60 * 1000;
 export async function projectRoutes(app: FastifyInstance) {
   const { db } = app;
 
-  app.get("/", { preHandler: app.authenticate }, async (req) => {
+  app.get("/", async (req) => {
     const { status } = projectListQuerySchema.parse(req.query);
     const totals = projectTotalsSubquery(db);
     const rows = await db
@@ -50,7 +50,7 @@ export async function projectRoutes(app: FastifyInstance) {
     return { items };
   });
 
-  app.get("/:id", { preHandler: app.authenticate }, async (req) => {
+  app.get("/:id", async (req) => {
     const { id } = idParam.parse(req.params);
     const totals = projectTotalsSubquery(db);
     const [row] = await db

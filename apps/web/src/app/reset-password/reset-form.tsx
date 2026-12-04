@@ -8,6 +8,7 @@ import type { SessionUser } from "@tem/shared";
 import { api, errorMessage } from "@/lib/api";
 import { keys } from "@/lib/hooks";
 import { Alert, Button, Field, Input, Spinner } from "@/components/ui";
+import { AppMark, AuthScreen } from "@/components/auth-screen";
 
 export function ResetPasswordForm() {
   const router = useRouter();
@@ -42,7 +43,7 @@ export function ResetPasswordForm() {
 
   if (token === undefined) return <Spinner />;
   return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-sm flex-col justify-center gap-6 px-6 py-12">
+    <AuthScreen>
       <div className="flex flex-col gap-2">
         <h1 className="text-2xl font-bold">Set a new password</h1>
         <p className="text-sm text-muted">You&apos;ll be signed in, and signed out everywhere else.</p>
@@ -52,16 +53,16 @@ export function ResetPasswordForm() {
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           {error && <Alert>{error}</Alert>}
-          <Field label="New password" hint="At least 8 characters">
-            {(id) => <Input id={id} name="newPassword" type="password" autoComplete="new-password" minLength={8} required />}
+          <Field label="New password" hint="At least 12 characters. Three or four random words work well, e.g. lantern-quill-fjord-48. Not your name or a password you use elsewhere">
+            {(id) => <Input id={id} name="newPassword" type="password" autoComplete="new-password" minLength={12} required />}
           </Field>
           <Field label="Repeat new password">
-            {(id) => <Input id={id} name="confirm" type="password" autoComplete="new-password" minLength={8} required />}
+            {(id) => <Input id={id} name="confirm" type="password" autoComplete="new-password" minLength={12} required />}
           </Field>
           <Button type="submit" loading={busy} className="mt-1 min-h-12 text-base">Save and sign in</Button>
         </form>
       )}
-      <Link href="/forgot-password" className="flex min-h-11 items-center justify-center text-sm underline">Ask for a new link</Link>
-    </main>
+      <Link href="/forgot-password" className="flex min-h-11 items-center justify-center text-sm text-brand underline">Ask for a new link</Link>
+    </AuthScreen>
   );
 }

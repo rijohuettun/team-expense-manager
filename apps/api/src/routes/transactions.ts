@@ -35,7 +35,7 @@ async function assertCategoryUsable(db: DB, categoryId: string) {
 export async function transactionRoutes(app: FastifyInstance) {
   const { db } = app;
 
-  app.get("/", { preHandler: app.authenticate }, async (req): Promise<TransactionListDTO> => {
+  app.get("/", async (req): Promise<TransactionListDTO> => {
     const query = transactionQuerySchema.parse(req.query);
     const where = entryConditions(query);
     const [rows, [agg], byUser] = await Promise.all([
@@ -71,7 +71,7 @@ export async function transactionRoutes(app: FastifyInstance) {
     };
   });
 
-  app.get("/:id", { preHandler: app.authenticate }, async (req) => {
+  app.get("/:id", async (req) => {
     const { id } = idParam.parse(req.params);
     const [row] = await selectTransactionRows(db, and(eq(transactions.id, id), isNull(transactions.deletedAt), isNull(projects.deletedAt)));
     if (!row) throw notFound("Entry");
@@ -85,7 +85,7 @@ export async function transactionRoutes(app: FastifyInstance) {
   });
 
   /** Admin and members can record debits (expenses) and credits (client payments) on active projects. */
-  app.post("/", { preHandler: app.authenticate }, async (req, reply) => {
+  app.post("/", async (req, reply) => {
     const input = transactionCreateSchema.parse(req.body);
     assertNotFuture(input.entryDate);
     const project = await getLiveProject(db, input.projectId);
@@ -106,7 +106,7 @@ export async function transactionRoutes(app: FastifyInstance) {
   });
 
   /** The person who recorded an entry, or the admin, can change it while its project is active. */
-  app.patch("/:id", { preHandler: app.authenticate }, async (req) => {
+  app.patch("/:id", async (req) => {
     const { id } = idParam.parse(req.params);
     const input = transactionUpdateSchema.parse(req.body);
     if (input.entryDate) assertNotFuture(input.entryDate);
@@ -124,7 +124,7 @@ export async function transactionRoutes(app: FastifyInstance) {
     return { transaction: toTransactionDTO(row!, req.authUser, counts.get(id) ?? 0) };
   });
 
-  app.delete("/:id", { preHandler: app.authenticate }, async (req) => {
+  app.delete("/:id", async (req) => {
     const { id } = idParam.parse(req.params);
     await loadEditable(db, id, req.authUser);
     await db.update(transactions).set({ deletedAt: sql`now()` }).where(eq(transactions.id, id));
@@ -136,7 +136,7 @@ export async function transactionRoutes(app: FastifyInstance) {
   // 1. ask for an upload link, 2. PUT the file to it, 3. confirm so it is attached.
   // -------------------------------------------------------------------------
 
-  app.post("/:id/attachments/upload-url", { preHandler: app.authenticate }, async (req): Promise<UploadTargetDTO> => {
+  app.post("/:id/attachments/upload-url", async (req): Promise<UploadTargetDTO> => {
     const { id } = idParam.parse(req.params);
     const input = attachmentUploadSchema.parse(req.body);
     await loadEditable(db, id, req.authUser);
@@ -145,7 +145,7 @@ export async function transactionRoutes(app: FastifyInstance) {
     return { key, ...(await app.storage.uploadTarget(key, input.contentType)) };
   });
 
-  app.post("/:id/attachments", { preHandler: app.authenticate }, async (req, reply) => {
+  app.post("/:id/attachments", async (req, reply) => {
     const { id } = idParam.parse(req.params);
     const input = attachmentConfirmSchema.parse(req.body);
     await loadEditable(db, id, req.authUser);
@@ -169,7 +169,7 @@ export async function transactionRoutes(app: FastifyInstance) {
     return { attachment: dto };
   });
 
-  app.delete("/:id/attachments/:attachmentId", { preHandler: app.authenticate }, async (req) => {
+  app.delete("/:id/attachments/:attachmentId", async (req) => {
     const { id, attachmentId } = attachmentParam.parse(req.params);
     await loadEditable(db, id, req.authUser);
     const [row] = await db

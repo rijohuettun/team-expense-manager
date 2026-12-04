@@ -17,8 +17,6 @@ const MIME = {
  * see every entry in the list (the wireframes put Reports in the member's bottom bar).
  */
 export async function reportRoutes(app: FastifyInstance) {
-  app.addHook("preHandler", app.authenticate);
-
   app.get("/", { config: { rateLimit: { max: 30, timeWindow: "1 minute" } } }, async (req, reply) => {
     const q = reportQuerySchema.parse(req.query);
     const data = await buildReportData(app.db, q, { company: app.env.COMPANY_NAME, timeZone: APP_TIME_ZONE });

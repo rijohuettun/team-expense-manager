@@ -11,7 +11,7 @@ export async function categoryRoutes(app: FastifyInstance) {
   const { db } = app;
 
   /** Members see the categories they can pick; the admin also sees hidden ones and usage counts. */
-  app.get("/", { preHandler: app.authenticate }, async (req) => {
+  app.get("/", async (req) => {
     const isAdmin = req.authUser.role === "admin";
     const usage = db
       .select({ categoryId: transactions.categoryId, n: count().as("n") })

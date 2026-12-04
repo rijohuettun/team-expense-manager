@@ -4,11 +4,11 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { CategoryDTO } from "@tem/shared";
 import { api } from "@/lib/api";
-import { keys, useCategories, useMe } from "@/lib/hooks";
+import { keys, useAdminOnly, useCategories } from "@/lib/hooks";
 import { Alert, Badge, Button, Card, Field, Input, Modal, PageHeader, Spinner } from "@/components/ui";
 
 export default function CategoriesPage() {
-  const me = useMe();
+  const isAdmin = useAdminOnly();
   const categories = useCategories();
   const qc = useQueryClient();
   const [renaming, setRenaming] = useState<CategoryDTO | null>(null);
@@ -19,7 +19,7 @@ export default function CategoriesPage() {
     onSuccess: () => { refresh(); setRenaming(null); },
   });
 
-  if (me.data?.role !== "admin") return <Alert tone="info">Only the admin can manage categories.</Alert>;
+  if (!isAdmin) return <Spinner />;
 
   function onAdd(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -40,7 +40,7 @@ export default function CategoriesPage() {
       </Card>
       {update.error && !renaming && <Alert>{update.error.message}</Alert>}
       {!categories.data ? <Spinner /> : (
-        <Card className="divide-y divide-zinc-100">
+        <Card className="divide-y divide-line/60">
           {categories.data.map((c) => (
             <div key={c.id} className="flex items-center gap-3 px-4 py-3">
               <span className={c.isHidden ? "flex-1 text-muted" : "flex-1"}>{c.name}</span>
