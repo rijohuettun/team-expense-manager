@@ -56,7 +56,7 @@ Edit `apps/api/src/db/schema.ts`, then `npm run db:generate -w @tem/api` and com
 ## Deploy (Docker Compose)
 
 ```bash
-cp .env.example .env            # fill in POSTGRES_PASSWORD, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
+cp .env.example .env            # fill in POSTGRES_PASSWORD, POSTGRES_SUPERUSER_PASSWORD, JWT_SECRET, ADMIN_EMAIL, ADMIN_PASSWORD
 docker compose up -d --build
 docker compose run --rm api node apps/api/dist/seed.js    # first run only: admin + categories
 ```
@@ -66,8 +66,19 @@ Only the web app is published, on `127.0.0.1:${WEB_PORT}` (default 8090). Put HT
 ```
 expenses.example.com {
     reverse_proxy 127.0.0.1:8090
+    # Uploads go to R2 directly; this only caps what reaches the server.
+    request_body max_size 12MB
+    header -Server
 }
 ```
+
+Caddy replaces any `X-Forwarded-For` a client sends with the real address, and the API trusts exactly that one hop (`TRUST_PROXY_HOPS=1`), so rate limits can't be dodged by inventing an IP. Behind a different proxy, make sure it does the same.
+
+The database container creates the app's own, non-superuser login on its first start (`deploy/db-init`). An install whose data folder was created before this keeps working as before. To switch it to the separate login, back up, run `docker compose down`, move `./data/postgres` aside, start again and restore. For a test install, just delete the folder.
+
+If nobody can sign in to reset a password (usually the only admin, with email not set up), run `docker compose run --rm api node apps/api/dist/reset-password.js <email>` on the server. It prints a one-time temporary password.
+
+See [SECURITY.md](SECURITY.md) for how the app is protected, the audit, and what to do if a password or key leaks.
 
 HTTPS is required for installing the app on phones and for the camera.
 
@@ -102,7 +113,8 @@ Verify your sending domain in Resend, then set `RESEND_API_KEY`, `MAIL_FROM` (e.
 
 - Projects: only **active** projects take new or changed entries. Only a **closed** project can be deleted, and the admin must type its name. Deleted projects stay in the recycle bin for 30 days (restorable), then are purged with their entries.
 - Entries: the person who recorded an entry, or the admin, can edit or delete it while its project is active. Debits need a category; credits take "Received from" (defaults to the project's client). Dates can't be later than today, India time: entries record money that has already moved, so a post-dated cheque is entered on the day it clears.
-- Accounts: the admin adds members up to `SEAT_LIMIT` and gets a one-time temporary password to share. Switching a member off or resetting their password signs them out everywhere.
+- Accounts: the admin adds members up to `SEAT_LIMIT` and gets a one-time temporary password to share. Switching a member off, resetting their password or "Sign out everywhere" ends all their sign-ins.
+- Sign-in: five wrong passwords lock that email for 15 minutes. New passwords are 12+ characters, not built from the person's name, email or the company name, and not in a known data breach. People see and end their signed-in devices on the Account page.
 - Files: JPG, PNG, WebP or PDF, up to 10 MB and 5 per entry. Photos are shrunk to 1600 px JPEG on the phone before upload. The same people who can edit an entry can add or remove its files, and only while the project is active.
 - Reports: every signed-in person can download any report (they can already see every entry). Excel has a summary, the client payments and every line; PDF stops at 3,000 lines and asks for Excel instead.
 - Password reset by email: the answer is the same whether or not the email has an account; links work once, for 30 minutes; at most 3 per person per hour; using one signs out every other session.

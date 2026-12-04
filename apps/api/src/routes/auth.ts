@@ -1,23 +1,36 @@
 import type { FastifyInstance } from "fastify";
 import { createHash, randomBytes } from "node:crypto";
-import { and, count, eq, gt, isNull, sql } from "drizzle-orm";
+import { and, count, desc, eq, gt, isNull, sql } from "drizzle-orm";
 import {
   changePasswordSchema,
   forgotPasswordSchema,
   loginSchema,
   resetPasswordSchema,
   type AuthOptionsDTO,
+  type DeviceSessionDTO,
   type SessionUser,
 } from "@tem/shared";
-import { passwordResets, users } from "../db/schema.js";
-import { resetEmail } from "../lib/mailer.js";
+import { loginThrottle, passwordResets, sessions, users } from "../db/schema.js";
+import { lockoutEmail, resetEmail } from "../lib/mailer.js";
 import { HttpError, badRequest } from "../lib/errors.js";
-import { DUMMY_HASH, hashPassword, verifyPassword } from "../lib/passwords.js";
+import { DUMMY_HASH, assertAcceptablePassword, hashPassword, loginThrottleKey, verifyPassword } from "../lib/passwords.js";
 import { SESSION_COOKIE } from "../app.js";
 
 const RESET_TTL_MS = 30 * 60 * 1000;
 const RESET_REQUESTS_PER_HOUR = 3;
 const hashToken = (token: string) => createHash("sha256").update(token).digest("hex");
+
+/** Five wrong passwords for one email in 15 minutes lock that email for 15 minutes. */
+const MAX_FAILURES = 5;
+const FAILURE_WINDOW_MS = 15 * 60 * 1000;
+const LOCK_MS = 15 * 60 * 1000;
+
+/** "Chrome on Android" from a user-agent string, for the signed-in devices list. */
+function describeDevice(ua: string): string {
+  const browser = /Edg\//.test(ua) ? "Edge" : /OPR\//.test(ua) ? "Opera" : /Chrome\//.test(ua) ? "Chrome" : /Firefox\//.test(ua) ? "Firefox" : /Safari\//.test(ua) ? "Safari" : "Browser";
+  const os = /Android/.test(ua) ? "Android" : /iPhone|iPad|iPod/.test(ua) ? "iPhone or iPad" : /Windows/.test(ua) ? "Windows" : /Mac OS X/.test(ua) ? "Mac" : /Linux/.test(ua) ? "Linux" : "unknown device";
+  return `${browser} on ${os}`;
+}
 
 const toSession = (u: { id: string; name: string; email: string; role: "admin" | "member"; mustChangePassword: boolean }): SessionUser => ({
   id: u.id,
@@ -32,9 +45,18 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.post(
     "/login",
-    { config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } },
+    { config: { public: true, rateLimit: { max: 10, timeWindow: "15 minutes" } } },
     async (req, reply) => {
       const { email, password } = loginSchema.parse(req.body);
+      const key = loginThrottleKey(email);
+      const now = new Date();
+      const [throttle] = await db.select().from(loginThrottle).where(eq(loginThrottle.emailHash, key)).limit(1);
+      if (throttle?.lockedUntil && throttle.lockedUntil > now) {
+        const minutes = Math.ceil((throttle.lockedUntil.getTime() - now.getTime()) / 60_000);
+        // Same answer whether or not the email has an account.
+        throw new HttpError(429, "locked", `Too many wrong passwords for this email. Try again in ${minutes} minute${minutes === 1 ? "" : "s"}, or ask your admin to reset your password`);
+      }
+
       const [user] = await db
         .select()
         .from(users)
@@ -42,15 +64,33 @@ export async function authRoutes(app: FastifyInstance) {
         .limit(1);
       const ok = await verifyPassword(password, user?.passwordHash ?? DUMMY_HASH);
       if (!user || !ok || !user.isActive) {
+        const freshWindow = !throttle || now.getTime() - throttle.windowStartedAt.getTime() > FAILURE_WINDOW_MS;
+        const failures = freshWindow ? 1 : throttle.failures + 1;
+        const lockedUntil = failures >= MAX_FAILURES ? new Date(now.getTime() + LOCK_MS) : null;
+        await db
+          .insert(loginThrottle)
+          .values({ emailHash: key, failures, windowStartedAt: freshWindow ? now : throttle.windowStartedAt, lockedUntil })
+          .onConflictDoUpdate({
+            target: loginThrottle.emailHash,
+            set: { failures, windowStartedAt: freshWindow ? now : throttle!.windowStartedAt, lockedUntil },
+          });
+        if (lockedUntil && user?.isActive && app.mailer) {
+          // Tell the owner: if it wasn't them, someone may have their email and is guessing.
+          app.mailer
+            .send({ to: user.email, ...lockoutEmail({ name: user.name, company: app.env.COMPANY_NAME, appUrl: app.env.APP_URL }) })
+            .catch((err: unknown) => req.log.error(err, "Lockout email failed"));
+        }
+        if (lockedUntil) req.log.warn({ emailHash: key.slice(0, 12) }, "Sign-in locked after repeated failures");
         throw new HttpError(401, "invalid_credentials", "Wrong email or password");
       }
-      await db.update(users).set({ lastLoginAt: new Date() }).where(eq(users.id, user.id));
-      await app.issueSession(reply, user);
+      if (throttle) await db.delete(loginThrottle).where(eq(loginThrottle.emailHash, key));
+      await db.update(users).set({ lastLoginAt: now }).where(eq(users.id, user.id));
+      await app.issueSession(req, reply, user);
       return { user: toSession(user) };
     },
   );
 
-  app.get("/options", async (): Promise<AuthOptionsDTO> => ({ passwordResetByEmail: app.mailer !== null }));
+  app.get("/options", { config: { public: true } }, async (): Promise<AuthOptionsDTO> => ({ passwordResetByEmail: app.mailer !== null }));
 
   /**
    * Always answers the same way, whether or not the email has an account, so the form can't be used
@@ -58,7 +98,7 @@ export async function authRoutes(app: FastifyInstance) {
    */
   app.post(
     "/forgot-password",
-    { config: { rateLimit: { max: 5, timeWindow: "15 minutes" } } },
+    { config: { public: true, rateLimit: { max: 5, timeWindow: "15 minutes" } } },
     async (req) => {
       const { email } = forgotPasswordSchema.parse(req.body);
       const mailer = app.mailer;
@@ -90,7 +130,7 @@ export async function authRoutes(app: FastifyInstance) {
 
   app.post(
     "/reset-password",
-    { config: { rateLimit: { max: 10, timeWindow: "15 minutes" } } },
+    { config: { public: true, rateLimit: { max: 10, timeWindow: "15 minutes" } } },
     async (req, reply) => {
       const { token, newPassword } = resetPasswordSchema.parse(req.body);
       const [reset] = await db
@@ -102,6 +142,7 @@ export async function authRoutes(app: FastifyInstance) {
       if (!reset || !user || !user.isActive) {
         throw badRequest("invalid_reset_link", "This reset link has expired or was already used. Ask for a new one");
       }
+      await assertAcceptablePassword(newPassword, { email: user.email, name: user.name, company: app.env.COMPANY_NAME }, app.breachChecker);
       const [updated] = await db
         .update(users)
         .set({
@@ -114,34 +155,77 @@ export async function authRoutes(app: FastifyInstance) {
         .returning();
       // Every outstanding link for this person stops working, not just this one.
       await db.update(passwordResets).set({ usedAt: new Date() }).where(and(eq(passwordResets.userId, user.id), isNull(passwordResets.usedAt)));
-      await app.issueSession(reply, updated!);
+      // A reset means the old password may be known: sign out every device and lift any lockout.
+      await app.revokeSessions(user.id);
+      await db.delete(loginThrottle).where(eq(loginThrottle.emailHash, loginThrottleKey(user.email)));
+      await app.issueSession(req, reply, updated!);
       return { user: toSession(updated!) };
     },
   );
 
-  app.post("/logout", async (_req, reply) => {
+  /** Ends this device's session on the server too, so a copied cookie stops working. */
+  app.post("/logout", { config: { public: true } }, async (req, reply) => {
+    try {
+      const { sid, sub } = await req.jwtVerify<{ sub: string; sid?: string }>();
+      if (sid) await db.update(sessions).set({ revokedAt: new Date() }).where(and(eq(sessions.id, sid), eq(sessions.userId, sub)));
+    } catch {
+      // No valid cookie: nothing to end.
+    }
     reply.clearCookie(SESSION_COOKIE, { path: "/" });
     return { ok: true };
   });
 
-  app.get(
-    "/me",
-    { preHandler: app.authenticate, config: { allowDuringPasswordChange: true } },
-    async (req) => ({ user: toSession(req.authUser) }),
-  );
+  app.get("/me", { config: { allowDuringPasswordChange: true } }, async (req) => ({ user: toSession(req.authUser) }));
+
+  /** The devices this person is signed in on. */
+  app.get("/sessions", { config: { allowDuringPasswordChange: true } }, async (req): Promise<{ items: DeviceSessionDTO[] }> => {
+    const rows = await db
+      .select()
+      .from(sessions)
+      .where(and(eq(sessions.userId, req.authUser.id), isNull(sessions.revokedAt), gt(sessions.expiresAt, new Date())))
+      .orderBy(desc(sessions.lastSeenAt));
+    const idleCutoff = Date.now() - app.env.SESSION_IDLE_DAYS * 86_400_000;
+    return {
+      items: rows
+        .filter((r) => r.lastSeenAt.getTime() > idleCutoff)
+        .map((r) => ({
+          id: r.id,
+          device: describeDevice(r.userAgent),
+          ip: r.ip,
+          signedInAt: r.createdAt.toISOString(),
+          lastSeenAt: r.lastSeenAt.toISOString(),
+          current: r.id === req.authUser.sessionId,
+        })),
+    };
+  });
+
+  app.delete("/sessions/:id", { config: { allowDuringPasswordChange: true } }, async (req) => {
+    const { id } = req.params as { id: string };
+    const [ended] = await db
+      .update(sessions)
+      .set({ revokedAt: new Date() })
+      .where(and(eq(sessions.id, id), eq(sessions.userId, req.authUser.id), isNull(sessions.revokedAt)))
+      .returning({ id: sessions.id });
+    if (!ended) throw new HttpError(404, "not_found", "That device is already signed out");
+    return { ok: true };
+  });
+
+  /** Lost phone, or a password you think someone saw: sign out everywhere except here. */
+  app.post("/sessions/sign-out-others", { config: { allowDuringPasswordChange: true } }, async (req) => {
+    await app.revokeSessions(req.authUser.id, req.authUser.sessionId);
+    return { ok: true };
+  });
 
   app.post(
     "/change-password",
-    {
-      preHandler: app.authenticate,
-      config: { allowDuringPasswordChange: true, rateLimit: { max: 10, timeWindow: "15 minutes" } },
-    },
+    { config: { allowDuringPasswordChange: true, rateLimit: { max: 10, timeWindow: "15 minutes" } } },
     async (req, reply) => {
       const { currentPassword, newPassword } = changePasswordSchema.parse(req.body);
       const [user] = await db.select().from(users).where(eq(users.id, req.authUser.id)).limit(1);
       if (!user || !(await verifyPassword(currentPassword, user.passwordHash))) {
         throw badRequest("wrong_password", "Your current password is not correct");
       }
+      await assertAcceptablePassword(newPassword, { email: user.email, name: user.name, company: app.env.COMPANY_NAME }, app.breachChecker);
       const [updated] = await db
         .update(users)
         .set({
@@ -151,8 +235,10 @@ export async function authRoutes(app: FastifyInstance) {
         })
         .where(eq(users.id, user.id))
         .returning();
-      // Signs out other devices (old token version) and keeps this one signed in.
-      await app.issueSession(reply, updated!);
+      // Signs out every other device and keeps this one signed in.
+      await app.revokeSessions(user.id, req.authUser.sessionId);
+      await db.update(sessions).set({ revokedAt: new Date() }).where(eq(sessions.id, req.authUser.sessionId));
+      await app.issueSession(req, reply, updated!);
       return { user: toSession(updated!) };
     },
   );

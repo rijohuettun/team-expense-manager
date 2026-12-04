@@ -16,7 +16,7 @@ function monthKey(anchor: Date, offset: number): string {
 export async function dashboardRoutes(app: FastifyInstance) {
   const { db } = app;
 
-  app.get("/", { preHandler: app.authenticate }, async (req): Promise<DashboardDTO> => {
+  app.get("/", async (req): Promise<DashboardDTO> => {
     const q = dashboardQuerySchema.parse(req.query);
     if (q.projectId) await getLiveProject(db, q.projectId);
 

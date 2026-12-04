@@ -53,11 +53,11 @@ export function ResetPasswordForm() {
       ) : (
         <form onSubmit={onSubmit} className="flex flex-col gap-4">
           {error && <Alert>{error}</Alert>}
-          <Field label="New password" hint="At least 8 characters">
-            {(id) => <Input id={id} name="newPassword" type="password" autoComplete="new-password" minLength={8} required />}
+          <Field label="New password" hint="At least 12 characters. Three or four random words work well, e.g. lantern-quill-fjord-48. Not your name or a password you use elsewhere">
+            {(id) => <Input id={id} name="newPassword" type="password" autoComplete="new-password" minLength={12} required />}
           </Field>
           <Field label="Repeat new password">
-            {(id) => <Input id={id} name="confirm" type="password" autoComplete="new-password" minLength={8} required />}
+            {(id) => <Input id={id} name="confirm" type="password" autoComplete="new-password" minLength={12} required />}
           </Field>
           <Button type="submit" loading={busy} className="mt-1 min-h-12 text-base">Save and sign in</Button>
         </form>

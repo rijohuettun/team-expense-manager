@@ -2,18 +2,32 @@
 # for a host reverse proxy (Caddy) to put HTTPS in front.
 name: team-expense-manager
 
+# backend: database traffic only, no internet access. frontend: the web app, the API, and the
+# API's outgoing calls (R2, Resend, the breached-password check).
+networks:
+  backend:
+    internal: true
+  frontend: {}
+
 services:
   db:
     image: postgres:17-alpine
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${POSTGRES_DB:-expenses}
-      POSTGRES_USER: ${POSTGRES_USER:-expenses}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
+      # Superuser: only used to create the database and the app's own login (deploy/db-init).
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_SUPERUSER_PASSWORD:?Set POSTGRES_SUPERUSER_PASSWORD in .env}
+      # The app's login: owns the expenses database, not a superuser.
+      APP_DB_USER: ${POSTGRES_USER:-expenses}
+      APP_DB_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD in .env}
     volumes:
       - ${PGDATA_DIR:-./data/postgres}:/var/lib/postgresql/data
+      - ./deploy/db-init:/docker-entrypoint-initdb.d:ro
+    networks: [backend]
+    security_opt: ["no-new-privileges:true"]
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ["CMD-SHELL", "pg_isready -U postgres -d $${POSTGRES_DB}"]
       interval: 5s
       timeout: 5s
       retries: 12
@@ -28,9 +42,16 @@ services:
       NODE_ENV: production
       DATABASE_URL: postgres://${POSTGRES_USER:-expenses}:${POSTGRES_PASSWORD}@db:5432/${POSTGRES_DB:-expenses}
       STORAGE_DIR: /app/data/uploads
+      # Caddy -> web app -> API: the web app passes Caddy's X-Forwarded-For through unchanged.
+      TRUST_PROXY_HOPS: "1"
+      # The superuser password is for the database container only.
+      POSTGRES_SUPERUSER_PASSWORD: ""
     volumes:
       # Only used with STORAGE_DRIVER=local
       - uploads:/app/data/uploads
+    networks: [backend, frontend]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     depends_on:
       db:
         condition: service_healthy
@@ -42,6 +63,12 @@ services:
       args:
         API_INTERNAL_URL: http://api:4000
     restart: unless-stopped
+    environment:
+      # Not a secret: lets the page's Content-Security-Policy allow uploads to the R2 bucket.
+      S3_ENDPOINT: ${S3_ENDPOINT:-}
+    networks: [frontend]
+    security_opt: ["no-new-privileges:true"]
+    cap_drop: [ALL]
     depends_on:
       - api
     ports:

@@ -13,11 +13,21 @@ const envSchema = z.object({
   JWT_SECRET: z.string().min(32, "JWT_SECRET must be at least 32 characters"),
   /** Set to false only for local http development. */
   COOKIE_SECURE: bool.default(true),
+  /** A sign-in lasts at most this long, even when used every day. */
   SESSION_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  /** A sign-in that isn't used for this many days ends early. */
+  SESSION_IDLE_DAYS: z.coerce.number().int().min(1).max(90).default(7),
   /** Standard package: 1 admin + 4 members. */
   SEAT_LIMIT: z.coerce.number().int().min(1).default(5),
   RUN_MIGRATIONS: bool.default(true),
-  TRUST_PROXY: bool.default(true),
+  /**
+   * How many proxies sit between the internet and this API. Docker setup: 1 (the web app; Caddy's
+   * X-Forwarded-For is passed through). The client IP drives rate limits, so a wrong value either
+   * lets anyone pick their own IP (too high) or makes everyone share one (0 behind a proxy).
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).max(5).default(1),
+  /** Check new passwords against known data breaches (Have I Been Pwned, k-anonymity: only 5 hash characters leave the server). */
+  PASSWORD_BREACH_CHECK: bool.default(true),
   /** Public URL of the app, used in emailed links, e.g. https://expenses.example.com */
   APP_URL: z.string().url().optional(),
   /** Shown on reports. */
@@ -49,8 +59,33 @@ const envSchema = z.object({
 
 export type Env = z.infer<typeof envSchema>;
 
+/** Values from .env.example and the docs; they are public, so they can never protect a real install. */
+const EXAMPLE_SECRETS = ["dev-only-secret-at-least-32-characters-long", "test-secret-test-secret-test-secret-123"];
+const looksLikePlaceholder = (v: string) => EXAMPLE_SECRETS.includes(v) || /change[-_ ]?me|example|placeholder|^(.)\1+$/i.test(v);
+
 function checkCombinations(env: Env): string[] {
   const problems: string[] = [];
+  if (env.NODE_ENV === "production") {
+    if (looksLikePlaceholder(env.JWT_SECRET) || new Set(env.JWT_SECRET).size < 12) {
+      problems.push("  JWT_SECRET: use a random value (openssl rand -hex 32), not an example or a pattern");
+    }
+    if (!env.COOKIE_SECURE && env.APP_URL?.startsWith("https://")) {
+      problems.push("  COOKIE_SECURE: must be true when APP_URL is https; false is only for plain-http testing on localhost");
+    }
+    if (env.LOG_LEVEL === "debug" || env.LOG_LEVEL === "trace") {
+      problems.push("  LOG_LEVEL: debug and trace are for development; use info in production");
+    }
+    const dbPassword = (() => {
+      try {
+        return decodeURIComponent(new URL(env.DATABASE_URL).password);
+      } catch {
+        return "";
+      }
+    })();
+    if (dbPassword && (dbPassword.length < 12 || looksLikePlaceholder(dbPassword))) {
+      problems.push("  DATABASE_URL / POSTGRES_PASSWORD: use a random database password of 12+ characters");
+    }
+  }
   if (env.STORAGE_DRIVER === "s3") {
     for (const k of ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const) {
       if (!env[k]) problems.push(`  ${k}: required when STORAGE_DRIVER=s3`);

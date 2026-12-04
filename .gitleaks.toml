@@ -1,0 +1,8 @@
+# Secret scanning (CI runs gitleaks on the full history). Default rules, minus files whose
+# "secrets" are made-up test values or documented placeholders.
+[extend]
+useDefault = true
+
+[[allowlists]]
+description = "Test fixtures and example env files, not real credentials"
+paths = ['''^apps/api/test/''', '''(^|/)\.env\.example$''']

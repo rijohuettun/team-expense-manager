@@ -157,3 +157,37 @@ export type Project = typeof projects.$inferSelect;
 export type Category = typeof categories.$inferSelect;
 export type Transaction = typeof transactions.$inferSelect;
 export type Attachment = typeof attachments.$inferSelect;
+
+/**
+ * One row per signed-in device. The session cookie carries the row id, so a single device can be
+ * signed out, or every device at once, and a lost phone stops working the moment its row is revoked.
+ */
+export const sessions = pgTable(
+  "sessions",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    userId: uuid("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    lastSeenAt: timestamp("last_seen_at", { withTimezone: true }).notNull().defaultNow(),
+    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+    userAgent: text("user_agent").notNull().default(""),
+    ip: text("ip"),
+  },
+  (t) => [index("sessions_user_idx").on(t.userId, t.revokedAt)],
+);
+
+/**
+ * Failed sign-ins per email address (stored as a SHA-256 hash, so typos and probes for addresses
+ * that don't exist aren't kept in readable form). Five failures in 15 minutes lock that address for
+ * 15 minutes, whichever IP the attempts come from.
+ */
+export const loginThrottle = pgTable("login_throttle", {
+  emailHash: text("email_hash").primaryKey(),
+  failures: integer("failures").notNull().default(0),
+  windowStartedAt: timestamp("window_started_at", { withTimezone: true }).notNull().defaultNow(),
+  lockedUntil: timestamp("locked_until", { withTimezone: true }),
+});
+
+export type Session = typeof sessions.$inferSelect;
+

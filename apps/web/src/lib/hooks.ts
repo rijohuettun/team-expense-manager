@@ -1,5 +1,7 @@
 "use client";
 
+import { useEffect } from "react";
+import { useRouter } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import type { AuthOptionsDTO, CategoryDTO, ProjectDTO, SessionUser, UserDTO } from "@tem/shared";
 import { api } from "./api";
@@ -57,3 +59,18 @@ export function useAuthOptions() {
     retry: false,
   });
 }
+
+/**
+ * Admin-only pages: members are sent to the dashboard and never see the page. The API refuses
+ * their requests anyway; this keeps the screens out of sight. Returns true once it's safe to render.
+ */
+export function useAdminOnly(): boolean {
+  const me = useMe();
+  const router = useRouter();
+  const isAdmin = me.data?.role === "admin";
+  useEffect(() => {
+    if (me.data && !isAdmin) router.replace("/");
+  }, [me.data, isAdmin, router]);
+  return isAdmin;
+}
+

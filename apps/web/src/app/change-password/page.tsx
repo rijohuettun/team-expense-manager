@@ -58,11 +58,11 @@ export default function ChangePasswordPage() {
         <Field label={forced ? "Temporary password" : "Current password"}>
           {(id) => <Input id={id} name="currentPassword" type="password" autoComplete="current-password" required />}
         </Field>
-        <Field label="New password" hint="At least 8 characters">
-          {(id) => <Input id={id} name="newPassword" type="password" autoComplete="new-password" minLength={8} required />}
+        <Field label="New password" hint="At least 12 characters. Three or four random words work well, e.g. lantern-quill-fjord-48. Not your name or a password you use elsewhere">
+          {(id) => <Input id={id} name="newPassword" type="password" autoComplete="new-password" minLength={12} required />}
         </Field>
         <Field label="Repeat new password">
-          {(id) => <Input id={id} name="confirm" type="password" autoComplete="new-password" minLength={8} required />}
+          {(id) => <Input id={id} name="confirm" type="password" autoComplete="new-password" minLength={12} required />}
         </Field>
         <Button type="submit" loading={busy} className="mt-1 min-h-12 text-base">Save password</Button>
         {!forced && <Link href="/account" className="flex min-h-11 items-center justify-center text-sm text-brand underline">Cancel</Link>}

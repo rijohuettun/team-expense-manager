@@ -8,6 +8,7 @@ import { api } from "@/lib/api";
 import { useMe } from "@/lib/hooks";
 import { useInstall } from "@/lib/pwa";
 import { Badge, Button, Card, PageHeader } from "@/components/ui";
+import { SignedInDevices } from "@/components/devices";
 
 export default function AccountPage() {
   const me = useMe();
@@ -43,6 +44,7 @@ export default function AccountPage() {
           </Link>
         ))}
       </Card>
+      <SignedInDevices />
       <Card className="flex flex-col gap-3 p-5 text-sm text-muted">
         <div>
           <p className="font-semibold text-ink">Install the app</p>

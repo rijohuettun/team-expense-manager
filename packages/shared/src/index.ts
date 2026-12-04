@@ -1,5 +1,9 @@
 import { z } from "zod";
 
+// In the browser, zod would otherwise probe for eval() (to speed up checks), which the app's
+// Content-Security-Policy forbids and reports. Servers keep the faster mode.
+if ("window" in globalThis) z.config({ jitless: true });
+
 // ---------------------------------------------------------------------------
 // Constants
 // ---------------------------------------------------------------------------
@@ -68,7 +72,20 @@ const isoDate = z
 const uuid = z.uuid();
 const name = z.string().trim().min(1, "Required").max(120);
 const email = z.email().trim().toLowerCase().max(200);
-const password = z.string().min(8, "At least 8 characters").max(200);
+/** New passwords. bcrypt only reads the first 72 bytes, so longer ones would be silently cut. */
+export const PASSWORD_MIN_LENGTH = 12;
+const utf8Length = (v: string) => {
+  let n = 0;
+  for (const ch of v) {
+    const c = ch.codePointAt(0)!;
+    n += c < 0x80 ? 1 : c < 0x800 ? 2 : c < 0x10000 ? 3 : 4;
+  }
+  return n;
+};
+const password = z
+  .string()
+  .min(PASSWORD_MIN_LENGTH, `At least ${PASSWORD_MIN_LENGTH} characters. Three or four random words work well`)
+  .refine((v) => utf8Length(v) <= 72, "At most 72 characters (fewer with emoji or accented letters)");
 const amountPaise = z.number().int().positive().max(1_000_000_000_00); // up to ₹100 crore per entry
 const description = z.string().trim().max(500).default("");
 
@@ -76,6 +93,7 @@ const description = z.string().trim().max(500).default("");
 // Auth
 // ---------------------------------------------------------------------------
 
+// Sign-in accepts any length up to the cap, so older, shorter passwords keep working.
 export const loginSchema = z.object({ email, password: z.string().min(1).max(200) });
 export type LoginInput = z.infer<typeof loginSchema>;
 
@@ -369,6 +387,16 @@ export type ReportQuery = z.infer<typeof reportQuerySchema>;
 
 export const forgotPasswordSchema = z.object({ email });
 export const resetPasswordSchema = z.object({ token: z.string().min(20).max(200), newPassword: password });
+
+/** A device this person is signed in on (Account page). */
+export interface DeviceSessionDTO {
+  id: string;
+  device: string;
+  ip: string | null;
+  signedInAt: string;
+  lastSeenAt: string;
+  current: boolean;
+}
 
 export interface AuthOptionsDTO {
   /** True when an email service is configured, so "Forgot password?" can send a link. */
